@@ -1,0 +1,3563 @@
+<!DOCTYPE html>
+<!-- 入口页面：游戏舞台、背景场景、HUD、操作台与各状态弹窗容器 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>早餐店模拟器</title>
+  <style>
+/* styles/main.css */
+/**
+ * main.css：全局样式、设计变量、重置与舞台容器
+ */
+:root {
+  --orange: #f39a2c;
+  --orange-dark: #d97616;
+  --green: #55c26a;
+  --green-dark: #389b50;
+  --cream: #fff9ee;
+  --wood: #c8894b;
+  --wood-dark: #8f5a2d;
+  --pink: #ef8e92;
+  --ink: #4a3527;
+  --shadow: 0 .4cqw 1cqw rgba(74, 53, 39, .3);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { width: 100%; height: 100%; height: 100dvh; }
+
+body {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #23333a;
+  color: var(--ink);
+  font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app { width: 100%; height: 100%; height: 100dvh; display: grid; place-items: center; }
+
+/* 固定 3:2 舞台，按可视高度自适应，使用容器查询单位保证整体等比缩放 */
+.stage {
+  position: relative;
+  width: min(100vw, 177.78vh);
+  width: min(100vw, calc(100dvh * 1.5));
+  aspect-ratio: 3 / 2;
+  container-type: inline-size;
+  overflow: hidden;
+  background: #dff0e8;
+  box-shadow: 0 0 4cqw rgba(0, 0, 0, .45);
+}
+
+.hidden { display: none !important; }
+
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button:focus-visible { outline: .3cqw solid #fff; outline-offset: .2cqw; }
+
+/* styles/game.css */
+/**
+ * game.css：游戏主界面布局与精修质感（顶部栏、顾客区、前景操作台）
+ * 舞台宽 = 100cqw，高 = 66.67cqw（3:2）
+ */
+.scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 15%, rgba(255, 250, 220, .22), transparent 65%);
+  pointer-events: none;
+}
+
+/* 顶部 HUD：立体金色横幅 */
+.hud {
+  position: absolute;
+  top: 1.1cqw;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+.hud-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  padding: .65cqw 2cqw;
+  background: linear-gradient(180deg, #ffdc80 0%, #ffb744 35%, #f39422 78%, #df7c14 100%);
+  border: .32cqw solid #fff5d8;
+  border-radius: 3.4cqw;
+  box-shadow: 0 .35cqw 0 #c46910, 0 .8cqw 1.6cqw rgba(70, 40, 10, .32),
+              inset 0 .22cqw 0 rgba(255, 255, 255, .75), inset 0 -.25cqw .4cqw rgba(170, 80, 0, .35);
+  font-size: 1.9cqw;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 .12cqw .25cqw rgba(120, 60, 0, .5);
+}
+.hud-bar::before, .hud-bar::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: .55cqw;
+  height: .55cqw;
+  margin-top: -.28cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #fff8d4, #d98715);
+  box-shadow: 0 .1cqw .2cqw rgba(120, 60, 0, .4);
+}
+.hud-bar::before { left: .6cqw; }
+.hud-bar::after { right: .6cqw; }
+
+.hud-coin { display: flex; align-items: center; gap: .4cqw; min-width: 4.8cqw; }
+.coin-icon { width: 2.6cqw; height: 2.6cqw; filter: drop-shadow(0 .15cqw .2cqw rgba(120, 60, 0, .4)); }
+
+.hud-satisfaction { position: relative; width: 17cqw; }
+.hud-progress {
+  height: 1.8cqw;
+  border-radius: .9cqw;
+  background: linear-gradient(180deg, #a85012, #d5761b);
+  box-shadow: inset 0 .2cqw .45cqw rgba(70, 25, 0, .55), 0 .08cqw 0 rgba(255, 245, 215, .5);
+  overflow: hidden;
+}
+.hud-progress-fill {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  border-radius: .9cqw;
+  background: linear-gradient(180deg, #b6f58f 0%, #68d46b 45%, #38a94f 100%);
+  box-shadow: 0 0 .8cqw rgba(120, 240, 110, .55), inset 0 -.2cqw .3cqw rgba(20, 90, 30, .3);
+  transition: width .25s ease;
+}
+.hud-progress-fill::after {
+  content: "";
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  top: .15cqw;
+  height: .45cqw;
+  border-radius: .4cqw;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0));
+}
+.hud-progress-text {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.25cqw;
+  letter-spacing: .04cqw;
+  color: #fff;
+  text-shadow: 0 .12cqw .25cqw rgba(90, 45, 0, .85), 0 0 .2cqw rgba(90, 45, 0, .6);
+}
+
+.hud-meta {
+  display: flex;
+  gap: .9cqw;
+  font-size: 1.25cqw;
+  white-space: nowrap;
+}
+.hud-meta span {
+  padding: .22cqw .65cqw;
+  border-radius: .7cqw;
+  background: rgba(150, 68, 5, .3);
+  box-shadow: inset 0 .1cqw .25cqw rgba(90, 35, 0, .35);
+}
+.hud-customers {
+  display: flex;
+  align-items: center;
+  gap: .35cqw;
+  padding: .15cqw .6cqw .15cqw .2cqw;
+  border-radius: 1.5cqw;
+  background: rgba(255, 255, 255, .22);
+  box-shadow: inset 0 .1cqw .2cqw rgba(255, 255, 255, .5);
+  font-size: 1.8cqw;
+}
+.person-icon { width: 2.4cqw; height: 2.4cqw; filter: drop-shadow(0 .1cqw .2cqw rgba(30, 80, 120, .35)); }
+
+.pause-btn {
+  position: absolute;
+  right: 2cqw;
+  top: .1cqw;
+  pointer-events: auto;
+  width: 4.8cqw;
+  height: 4.8cqw;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffd97a 0%, #ffab3d 45%, #e78016 100%);
+  border: .35cqw solid #fff5d8;
+  box-shadow: 0 .35cqw 0 #bf650d, 0 .6cqw 1.2cqw rgba(70, 40, 10, .35),
+              inset 0 .25cqw 0 rgba(255, 255, 255, .75);
+  display: grid;
+  place-items: center;
+  transition: transform .12s ease;
+}
+.pause-btn:active { transform: translateY(.2cqw) scale(.95); }
+.pause-btn:hover { filter: brightness(1.07); }
+.pause-bars {
+  display: block;
+  position: relative;
+  width: 1.5cqw;
+  height: 1.9cqw;
+}
+.pause-bars::before, .pause-bars::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: .52cqw;
+  height: 100%;
+  border-radius: .3cqw;
+  background: #fff;
+  box-shadow: 0 .1cqw .2cqw rgba(120, 60, 0, .35);
+}
+.pause-bars::before { left: 0; }
+.pause-bars::after { right: 0; }
+
+/* 顾客区 */
+.customer-zone {
+  position: absolute;
+  top: 9cqw;
+  left: 6cqw;
+  right: 6cqw;
+  height: 21cqw;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.customer {
+  position: absolute;
+  pointer-events: auto;
+  left: calc(4% + var(--slot) * 30%);
+  width: 32%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: .4cqw;
+  cursor: pointer;
+  animation: customer-in .35s cubic-bezier(.22, 1.2, .4, 1);
+}
+.customer:hover .avatar { transform: translateY(-.5cqw) scale(1.03); }
+.customer.is-drop-hover .avatar { transform: translateY(-.8cqw) scale(1.1); filter: drop-shadow(0 0 1.2cqw #ffd766); }
+.customer.is-drop-hover .order-bubble { box-shadow: 0 0 0 .45cqw #ffd54a, 0 .5cqw 1.2cqw rgba(255, 180, 30, .6); }
+.customer.is-angry .avatar { filter: drop-shadow(0 .3cqw .4cqw rgba(0, 0, 0, .22)) sepia(.3) hue-rotate(-35deg); }
+
+.avatar {
+  width: 8.4cqw;
+  height: 12.4cqw;
+  flex-shrink: 0;
+  filter: drop-shadow(0 .35cqw .45cqw rgba(0, 0, 0, .28));
+  transition: transform .15s ease;
+}
+
+.order-bubble {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 7.2cqw;
+  height: 12.2cqw;
+  margin-bottom: .5cqw;
+  padding: .6cqw .6cqw .6cqw 1.9cqw;
+  border-radius: 1.5cqw;
+  background: linear-gradient(165deg, #ffffff 0%, #fffaf0 65%, #f8ecd9 100%);
+  border: .28cqw solid #e9c89b;
+  box-shadow: 0 .45cqw 1cqw rgba(80, 50, 20, .26), inset 0 .2cqw 0 rgba(255, 255, 255, .95),
+              inset 0 -.2cqw .3cqw rgba(200, 160, 110, .25);
+}
+.order-bubble::after {
+  content: "";
+  position: absolute;
+  left: -.95cqw;
+  bottom: 2cqw;
+  border: .7cqw solid transparent;
+  border-right-color: #fffdf6;
+  filter: drop-shadow(-.12cqw .1cqw .1cqw rgba(120, 80, 40, .18));
+}
+.order-bubble::before {
+  content: "";
+  position: absolute;
+  top: .28cqw;
+  right: .35cqw;
+  width: 2cqw;
+  height: .35cqw;
+  border-radius: .3cqw;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .9));
+}
+.order-icon {
+  width: 4.7cqw;
+  height: 4.7cqw;
+  filter: drop-shadow(0 .2cqw .25cqw rgba(120, 80, 40, .2));
+}
+
+.patience-track {
+  position: absolute;
+  left: .55cqw;
+  top: .7cqw;
+  bottom: .7cqw;
+  width: .8cqw;
+  border-radius: .5cqw;
+  background: linear-gradient(180deg, #e4ddd0, #f2ece1);
+  box-shadow: inset 0 .12cqw .3cqw rgba(90, 70, 45, .3);
+  overflow: hidden;
+}
+.patience-fill {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: .5cqw;
+  background: linear-gradient(90deg, #3fb458 0%, #8be57c 45%, #c4f5a4 100%);
+  box-shadow: 0 0 .5cqw rgba(110, 220, 100, .5);
+  transition: height .1s linear, background .2s ease;
+}
+.customer.is-urgent .patience-fill {
+  background: linear-gradient(90deg, #e6851e, #ffd166 65%, #ffe9a8);
+  box-shadow: 0 0 .6cqw rgba(255, 190, 60, .7);
+}
+.customer.is-angry .patience-fill {
+  background: linear-gradient(90deg, #d9453b, #ff8a7a 65%, #ffc0b8);
+  box-shadow: 0 0 .6cqw rgba(255, 90, 80, .7);
+}
+
+/* 前景操作台 */
+.counter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 36.7cqw;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.counter-surface {
+  position: relative;
+  height: 22cqw;
+  margin: 0 3cqw;
+  border-radius: 2.4cqw 2.4cqw .8cqw .8cqw;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .35) 0%, rgba(255, 255, 255, .05) 18%, rgba(120, 30, 35, .12) 100%),
+    repeating-linear-gradient(92deg, #f39a9d 0 1.4cqw, #e7868b 1.4cqw 2.8cqw);
+  border: .4cqw solid #d46b72;
+  box-shadow: 0 -.3cqw 1cqw rgba(255, 230, 220, .5), inset 0 .6cqw 1.2cqw rgba(255, 255, 255, .45),
+              inset 0 -.6cqw 1.2cqw rgba(130, 35, 40, .25), 0 .6cqw 1.4cqw rgba(60, 30, 20, .3);
+  pointer-events: auto;
+}
+.counter-surface::after {
+  content: "";
+  position: absolute;
+  left: 2cqw;
+  right: 2cqw;
+  bottom: -.2cqw;
+  height: .5cqw;
+  border-radius: .4cqw;
+  background: rgba(255, 235, 220, .45);
+  pointer-events: none;
+}
+
+/* 左侧竹蒸笼 */
+.steamer-group {
+  position: absolute;
+  left: 1.6cqw;
+  bottom: 4.5cqw;
+  display: flex;
+  gap: .8cqw;
+}
+.station { position: relative; width: 9.5cqw; height: 8cqw; transition: transform .12s ease; }
+.station:hover { filter: brightness(1.05); }
+.station:active { transform: scale(.95); }
+
+.steamer-lid, .steamer-body {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+}
+.steamer-lid {
+  top: 1.4cqw;
+  width: 8.6cqw;
+  height: 4cqw;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(255, 255, 255, .45), transparent 60%),
+    repeating-linear-gradient(0deg, #f6d283 0 .42cqw, #e3ad50 .42cqw .84cqw);
+  border: .42cqw solid #57b65c;
+  box-shadow: 0 .35cqw 0 #3b8b42, inset 0 -.25cqw .5cqw rgba(140, 80, 20, .28),
+              0 .4cqw .6cqw rgba(90, 40, 20, .28);
+}
+.steamer-lid::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  width: 2.2cqw;
+  height: .7cqw;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fff1c4, #d9a043);
+  border: .15cqw solid #b88632;
+}
+.steamer-body {
+  top: 3.8cqw;
+  width: 8.6cqw;
+  height: 3.2cqw;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .3), transparent 50%),
+    repeating-linear-gradient(0deg, #f2c66d 0 .42cqw, #dca345 .42cqw .84cqw);
+  border: .42cqw solid #57b65c;
+  box-shadow: inset 0 -.45cqw .6cqw rgba(130, 75, 15, .35), 0 .3cqw .5cqw rgba(90, 40, 20, .25);
+}
+.steamer-body::after {
+  content: "❧";
+  position: absolute;
+  right: 1cqw;
+  top: .4cqw;
+  color: #2f8a47;
+  font-size: 1.1cqw;
+  opacity: .8;
+}
+.steam-puff {
+  position: absolute;
+  left: 50%;
+  top: .2cqw;
+  width: 2.2cqw;
+  height: 2.2cqw;
+  margin-left: -1.1cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, .95), rgba(255, 255, 255, .2));
+  opacity: 0;
+}
+.steam-puff::before, .steam-puff::after {
+  content: "";
+  position: absolute;
+  width: 1.4cqw;
+  height: 1.4cqw;
+  border-radius: 50%;
+  background: inherit;
+}
+.steam-puff::before { left: -1.5cqw; top: .8cqw; }
+.steam-puff::after { right: -1.4cqw; top: .5cqw; }
+.station.is-cooking .steam-puff { animation: steam-rise 1.1s ease-out infinite; }
+/* 豆浆机蒸汽从机器顶部冒出，起点高于机身 */
+.soy-machine .steam-puff { top: -1.3cqw; }
+.station.is-ready { filter: drop-shadow(0 0 .8cqw #ffe066); }
+
+/* 中间木质案板与托盘 */
+.board {
+  position: absolute;
+  left: 22cqw;
+  top: .8cqw;
+  width: 34cqw;
+  height: 17cqw;
+  padding: .8cqw;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: .6cqw;
+  border-radius: 1cqw;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .35), transparent 30%, rgba(120, 70, 20, .18)),
+    repeating-linear-gradient(90deg, #f7da9a 0 .75cqw, #e9c176 .75cqw 1.5cqw);
+  border: .42cqw solid #cf994e;
+  box-shadow: 0 .45cqw 0 #b47d3c, 0 .8cqw 1.2cqw rgba(90, 40, 20, .3), inset 0 .2cqw 0 rgba(255, 250, 220, .7);
+  overflow: hidden;
+}
+.tray {
+  position: relative;
+  /* 宽高由 renderer 按托盘数量计算，保证全部落在案板内 */
+  flex: 0 0 var(--tray-w, 15cqw);
+  width: var(--tray-w, 15cqw);
+  height: var(--tray-h, 13cqw);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: .7cqw;
+  background: linear-gradient(150deg, #fdf8e8, #efe4c8);
+  border: .45cqw solid #b97a37;
+  box-shadow: inset 0 0 0 .3cqw #f5e3bb, inset 0 .35cqw .8cqw rgba(120, 80, 30, .25),
+              0 .25cqw .4cqw rgba(90, 50, 20, .22);
+  display: grid;
+  place-items: center;
+  font-size: 3.6cqw;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.tray-food {
+  display: block;
+  width: 78%;
+  height: 78%;
+  pointer-events: none;
+}
+.tray.store-full { opacity: .6; }
+.tray-store {
+  position: absolute;
+  right: .15cqw;
+  bottom: .15cqw;
+  z-index: 2;
+  padding: .12cqw .45cqw;
+  border-radius: .6cqw;
+  background: linear-gradient(180deg, #ffe08a, #f2a83a);
+  border: .16cqw solid #fff4d6;
+  box-shadow: 0 .15cqw .3cqw rgba(120, 60, 0, .35);
+  color: #6a3c0c;
+  font-size: .95cqw;
+  font-weight: 900;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity .12s ease;
+}
+.tray:hover .tray-store { opacity: 1; }
+.tray-store:hover { filter: brightness(1.08); }
+.tray::before, .tray::after {
+  content: "";
+  position: absolute;
+  width: .35cqw;
+  height: .35cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #fff5d8, #a66a2c);
+  top: .35cqw;
+}
+.tray::before { left: .35cqw; }
+.tray::after { right: .35cqw; }
+.tray[data-food]:not([data-food=""]) { cursor: grab; touch-action: none; }
+.tray:hover[data-food]:not([data-food=""]) {
+  transform: translateY(-.35cqw);
+  box-shadow: 0 0 0 .35cqw #ffd766, 0 .5cqw 1cqw rgba(255, 190, 40, .45), inset 0 0 0 .3cqw #f5e3bb;
+}
+.tray.is-dragging { opacity: .45; cursor: grabbing; }
+.tray:active { transform: scale(.96); }
+
+/* 右侧豆浆机与豆浆杯 */
+.soy-group {
+  position: absolute;
+  right: 2.5cqw;
+  bottom: 4cqw;
+  display: flex;
+  align-items: flex-end;
+  gap: .5cqw;
+}
+.soy-cup {
+  position: relative;
+  width: 3.4cqw;
+  height: 4.3cqw;
+  border-radius: .3cqw .3cqw .7cqw .7cqw;
+  background: linear-gradient(90deg, #fff, #f7f7f4 55%, #e4e4df);
+  border: .22cqw solid #fff;
+  box-shadow: 0 .35cqw .6cqw rgba(90, 40, 20, .28);
+  overflow: visible;
+}
+.soy-cup::before {
+  content: "";
+  position: absolute;
+  top: -.18cqw;
+  left: -.18cqw;
+  right: -.18cqw;
+  height: .8cqw;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #fff9e2, #f2dfae);
+  border: .15cqw solid #e3d3b0;
+}
+.soy-cup::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.6cqw;
+  border-radius: 0 0 .55cqw .55cqw;
+  background: linear-gradient(90deg, #f26d63, #e24b43 55%, #c93730);
+}
+.straw {
+  position: absolute;
+  left: 1.5cqw;
+  top: -2cqw;
+  width: .42cqw;
+  height: 3cqw;
+  border-radius: .2cqw;
+  background: linear-gradient(90deg, #ffe27a, #ffc62e);
+  transform: rotate(12deg);
+  box-shadow: .1cqw .1cqw .2cqw rgba(90, 50, 10, .25);
+  z-index: 1;
+}
+.soy-machine { width: 8cqw; height: 11cqw; }
+.soy-lid {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  width: 6cqw;
+  height: 2.4cqw;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #8a969e 0%, #4b565e 55%, #303940 100%);
+  border: .22cqw solid #2c353b;
+  box-shadow: inset 0 .2cqw .3cqw rgba(255, 255, 255, .5), 0 .2cqw .4cqw rgba(0, 0, 0, .3);
+}
+.soy-lid::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -.25cqw;
+  width: 1.3cqw;
+  height: .6cqw;
+  transform: translateX(-50%);
+  border-radius: .3cqw;
+  background: #2c353b;
+}
+.soy-tank {
+  position: absolute;
+  left: 50%;
+  top: 1.5cqw;
+  transform: translateX(-50%);
+  width: 5.6cqw;
+  height: 7.6cqw;
+  border-radius: .6cqw .6cqw 1.2cqw 1.2cqw;
+  background: linear-gradient(90deg, #d9a94d 0%, #f8dc88 25%, #fff4c6 48%, #efd088 72%, #c9963e 100%);
+  border: .22cqw solid #bd8c38;
+  box-shadow: inset 0 .2cqw .5cqw rgba(255, 255, 255, .8), 0 .45cqw .7cqw rgba(90, 40, 20, .3);
+}
+.soy-tank::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 1cqw;
+  width: 3cqw;
+  height: .25cqw;
+  transform: translateX(-50%);
+  background: rgba(120, 80, 20, .35);
+  box-shadow: 0 .6cqw 0 rgba(120, 80, 20, .25);
+}
+.soy-tap {
+  position: absolute;
+  left: .8cqw;
+  top: 4.2cqw;
+  width: 1.8cqw;
+  height: 1.4cqw;
+  border-radius: .3cqw;
+  background: linear-gradient(180deg, #62b2ec, #2e78b8);
+  border: .22cqw solid #246399;
+  box-shadow: 0 .2cqw .3cqw rgba(0, 0, 0, .25);
+}
+.soy-tap::after {
+  content: "";
+  position: absolute;
+  left: .45cqw;
+  bottom: -.7cqw;
+  width: .4cqw;
+  height: .8cqw;
+  border-radius: .2cqw;
+  background: #246399;
+}
+
+/* 制作进度条 */
+.station-progress {
+  position: absolute;
+  left: 10%;
+  bottom: -.4cqw;
+  width: 80%;
+  height: .75cqw;
+  border-radius: .5cqw;
+  background: rgba(60, 25, 15, .45);
+  box-shadow: inset 0 .12cqw .25cqw rgba(0, 0, 0, .4);
+  overflow: hidden;
+  opacity: 0;
+}
+.station.is-cooking .station-progress, .station.is-ready .station-progress { opacity: 1; }
+.station-progress-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: .5cqw;
+  background: linear-gradient(90deg, #6fd464, #ffd854);
+  box-shadow: 0 0 .5cqw rgba(255, 220, 90, .7);
+}
+.station-tag {
+  position: absolute;
+  bottom: -1.6cqw;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: .12cqw .65cqw;
+  border-radius: .8cqw;
+  background: linear-gradient(180deg, rgba(90, 62, 40, .88), rgba(65, 42, 26, .9));
+  color: #fff8e8;
+  font-size: 1cqw;
+  white-space: nowrap;
+  box-shadow: 0 .15cqw .3cqw rgba(0, 0, 0, .25);
+}
+
+/* 新增设备：肠粉蒸炉与汤面锅 */
+.special-group {
+  position: absolute;
+  left: 57.5cqw;
+  bottom: 3.2cqw;
+  display: flex;
+  align-items: flex-end;
+  gap: .6cqw;
+}
+.changfen-station, .noodle-station { width: 8.4cqw; height: 9.6cqw; }
+.station.is-locked { filter: grayscale(.85) brightness(.82); cursor: not-allowed; }
+.station.is-locked:hover { filter: grayscale(.7) brightness(.9); }
+.station-lock {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  padding: .2cqw .55cqw;
+  border-radius: .8cqw;
+  background: rgba(60, 48, 40, .88);
+  color: #ffe08a;
+  font-size: 1.05cqw;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 .2cqw .4cqw rgba(0, 0, 0, .3);
+}
+.station.is-locked .station-lock { display: block; }
+
+.cf-tray {
+  position: absolute;
+  left: 50%;
+  bottom: 1.2cqw;
+  transform: translateX(-50%);
+  width: 7.8cqw;
+  height: 3.4cqw;
+  border-radius: .7cqw;
+  background: linear-gradient(180deg, #f6d283, #dca345);
+  border: .38cqw solid #57b65c;
+  box-shadow: 0 .3cqw 0 #3b8b42, inset 0 .2cqw .35cqw rgba(255, 255, 255, .55);
+}
+.cf-rolls {
+  position: absolute;
+  left: 50%;
+  bottom: 2.2cqw;
+  transform: translateX(-50%);
+  width: 6.2cqw;
+  height: 1.9cqw;
+  border-radius: .9cqw;
+  background: linear-gradient(180deg, #fffdf4, #f2e3c7);
+  border: .16cqw solid #d9bd94;
+  box-shadow: inset 0 .2cqw .3cqw rgba(255, 255, 255, .9);
+}
+.cf-rolls::before, .cf-rolls::after {
+  content: "";
+  position: absolute;
+  top: .35cqw;
+  width: 1.4cqw;
+  height: .7cqw;
+  border-radius: .4cqw;
+  background: #d98842;
+}
+.cf-rolls::before { left: 1.1cqw; box-shadow: 2.1cqw 0 0 #d98842; }
+.cf-rolls::after { right: 1.1cqw; background: #58b866; }
+
+.nm-pot {
+  position: absolute;
+  left: 50%;
+  bottom: 1.2cqw;
+  transform: translateX(-50%);
+  width: 7.4cqw;
+  height: 6.4cqw;
+  border-radius: .6cqw .6cqw 1.8cqw 1.8cqw;
+  background: linear-gradient(90deg, #8c99a1, #e3eaee 28%, #c0ccd3 62%, #7b8890);
+  border: .25cqw solid #6c7981;
+  box-shadow: inset 0 .3cqw .5cqw rgba(255, 255, 255, .65), 0 .35cqw .6cqw rgba(60, 30, 20, .3);
+}
+.nm-pot::before, .nm-pot::after {
+  content: "";
+  position: absolute;
+  top: 2.2cqw;
+  width: 1.2cqw;
+  height: 1.4cqw;
+  border-radius: 50%;
+  border: .28cqw solid #69767e;
+}
+.nm-pot::before { left: -1.1cqw; }
+.nm-pot::after { right: -1.1cqw; }
+.nm-broth {
+  position: absolute;
+  left: 50%;
+  top: 1.1cqw;
+  transform: translateX(-50%);
+  width: 6.8cqw;
+  height: 2cqw;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #f6b24c, #dc7b2c);
+  border: .25cqw solid #6c7981;
+}
+.nm-broth::after {
+  content: "";
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  top: .45cqw;
+  height: .7cqw;
+  border-radius: .4cqw;
+  background: repeating-linear-gradient(90deg, #fff4d2 0 .3cqw, transparent .3cqw .6cqw);
+}
+.nm-chopsticks {
+  position: absolute;
+  left: 50%;
+  top: -.4cqw;
+  width: .25cqw;
+  height: 4.2cqw;
+  background: #b87a3f;
+  transform: rotate(28deg);
+  transform-origin: bottom;
+  box-shadow: .55cqw -.2cqw 0 #b87a3f;
+}
+
+/* 底部蓝色台面与 4 个抽屉储物槽 */
+.counter-front {
+  height: 14.7cqw;
+  margin: 0 4cqw;
+  border-radius: 0 0 1.2cqw 1.2cqw;
+  background: linear-gradient(180deg, #6cbcf0 0%, #4699d6 28%, #2c78b4 100%);
+  border: .4cqw solid #26689f;
+  box-shadow: inset 0 .25cqw 0 rgba(255, 255, 255, .45), 0 .6cqw 1.2cqw rgba(30, 50, 70, .35);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+}
+.drawer-bar {
+  flex-shrink: 0;
+  height: 2.7cqw;
+  display: flex;
+  align-items: center;
+  gap: .8cqw;
+  padding: .2cqw 1.5cqw 0;
+  color: #fff;
+  font-size: 1.15cqw;
+  font-weight: 800;
+  text-shadow: 0 .1cqw .2cqw rgba(20, 60, 100, .5);
+}
+.drawer-label b { color: #ffe07a; }
+.drawer-summary {
+  flex: 1;
+  display: flex;
+  gap: .45cqw;
+  align-items: center;
+  overflow: hidden;
+  font-size: 1.05cqw;
+  font-weight: 700;
+  opacity: .95;
+}
+.drawer-chip {
+  padding: .05cqw .45cqw;
+  border-radius: .5cqw;
+  background: rgba(255, 255, 255, .28);
+  white-space: nowrap;
+}
+.shop-mini-btn {
+  padding: .15cqw .7cqw;
+  border-radius: .6cqw;
+  background: linear-gradient(180deg, #ffe08a, #f2a83a);
+  border: .16cqw solid #fff4d6;
+  color: #6a3c0c;
+  font-size: 1.1cqw;
+  font-weight: 900;
+  box-shadow: 0 .15cqw .3cqw rgba(20, 60, 100, .35);
+}
+.ingredient-row {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqw;
+  padding: .2cqw 2.5cqw 1cqw;
+}
+.ingredient-bin {
+  position: relative;
+  flex: 1;
+  height: 9cqw;
+  border-radius: 1cqw;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .65), transparent 22%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .12) 0 .12cqw, rgba(120, 145, 160, .06) .12cqw .24cqw),
+    linear-gradient(155deg, #eef5f8 0%, #b9cbd5 32%, #dbe7ed 58%, #9fb3bf 100%);
+  border: .42cqw solid #f3f9fc;
+  box-shadow: inset 0 .55cqw 1.2cqw rgba(55, 80, 95, .42), inset 0 -.25cqw .4cqw rgba(255, 255, 255, .75),
+              0 .3cqw .6cqw rgba(20, 50, 80, .35);
+  display: grid;
+  place-items: center;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.ingredient-bin::after {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 12%;
+  height: 22%;
+  border-radius: .6cqw;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+.ingredient-bin:hover { filter: brightness(1.06); }
+.ingredient-bin:active { transform: scale(.95); }
+.drawer-slot.is-filled { cursor: pointer; border-color: #ffe08a; }
+.drawer-slot.is-drop-hover, .drawer-slot:hover.is-filled {
+  box-shadow: 0 0 0 .4cqw #ffd766, 0 .5cqw 1.2cqw rgba(255, 190, 40, .55),
+              inset 0 .55cqw 1.2cqw rgba(55, 80, 95, .42);
+}
+.drawer-slot-icon { display: block; width: 4.4cqw; height: 4.4cqw; pointer-events: none; }
+.drawer-slot-label {
+  position: absolute;
+  bottom: .45cqw;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: .05cqw .4cqw;
+  border-radius: .5cqw;
+  background: rgba(60, 48, 40, .78);
+  color: #fff8e8;
+  font-size: .95cqw;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.drawer-slot-empty { font-size: 1.1cqw; color: rgba(60, 88, 104, .55); font-weight: 700; }
+
+@keyframes steam-rise {
+  0% { opacity: .9; transform: translateY(.5cqw) scale(.7); }
+  100% { opacity: 0; transform: translateY(-3.5cqw) scale(1.6); }
+}
+
+/* styles/ui.css */
+/**
+ * ui.css：弹窗、按钮、进度条、飘字与轻量动画
+ */
+.screen {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  isolation: isolate;
+  transform: translateZ(0);
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, rgba(28, 46, 52, .42), rgba(18, 32, 38, .72));
+  backdrop-filter: blur(.35cqw);
+}
+
+.panel {
+  position: relative;
+  width: 52cqw;
+  padding: 4cqw 4.5cqw;
+  border-radius: 2.5cqw;
+  background: linear-gradient(180deg, #fffdf7 0%, #fff6e5 100%);
+  border: .45cqw solid #f0c78d;
+  box-shadow: 0 1.4cqw 0 #d9a766, 0 2.4cqw 4cqw rgba(0, 0, 0, .42),
+              inset 0 .3cqw 0 rgba(255, 255, 255, .95);
+  text-align: center;
+  animation: panel-in .3s cubic-bezier(.22, 1.2, .4, 1);
+}
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: .45cqw;
+  border-radius: 2cqw;
+  border: .15cqw solid rgba(232, 191, 132, .55);
+  pointer-events: none;
+}
+/* 独立开始页：固定底栏 + 可滚动内容区，保证「开始营业」始终可见 */
+.panel-start {
+  width: 92cqw;
+  max-height: calc(100% - 2cqw);
+  padding: 1.5cqw 2.2cqw;
+  display: flex;
+  flex-direction: column;
+}
+.start-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 1.2cqw;
+  padding-bottom: .9cqw;
+  border-bottom: .18cqw solid #efd9b8;
+}
+.start-header .title-emoji { font-size: 3.4cqw; margin: 0; }
+.start-header h1 { font-size: 3.2cqw; line-height: 1.1; }
+.start-header .subtitle { font-size: 1.35cqw; margin: .2cqw 0 0; }
+.start-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  gap: 1.3cqw;
+  padding: 1cqw .2cqw;
+}
+.start-col { display: flex; flex-direction: column; gap: 1cqw; min-width: 0; }
+.start-block { text-align: left; }
+.start-footer {
+  flex-shrink: 0;
+  padding-top: .9cqw;
+  border-top: .18cqw solid #efd9b8;
+  display: flex;
+  justify-content: center;
+}
+.start-footer .btn-lg { font-size: 2.3cqw; padding: .9cqw 5cqw; }
+
+.scene-grid { display: grid; gap: .55cqw; }
+.scene-card {
+  display: flex;
+  align-items: center;
+  gap: .85cqw;
+  width: 100%;
+  padding: .55cqw .8cqw;
+  border-radius: 1cqw;
+  background: #fff;
+  border: .22cqw solid #ecd5b2;
+  text-align: left;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.scene-card:hover { transform: translateY(-.15cqw); }
+.scene-card.is-active {
+  border-color: #ee8b1e;
+  background: linear-gradient(180deg, #fffdf4, #fff0d2);
+  box-shadow: 0 0 0 .25cqw #ffd97d;
+}
+.scene-thumb {
+  flex-shrink: 0;
+  width: 5.2cqw;
+  height: 3.5cqw;
+  border-radius: .7cqw;
+  display: grid;
+  place-items: center;
+  font-size: 2.3cqw;
+  border: .15cqw solid rgba(0, 0, 0, .1);
+}
+.thumb-street { background: linear-gradient(180deg, #9bdcf3, #f4fbec); }
+.thumb-campus { background: linear-gradient(180deg, #ffd9a0, #fff6e2); }
+.thumb-night { background: linear-gradient(180deg, #2a3263, #6b4a80); }
+.scene-info b { display: block; font-size: 1.4cqw; color: #5d3f28; }
+.scene-info small { display: block; font-size: 1.1cqw; color: #8c7058; }
+.egg-progress { display: inline-block; margin-top: .12cqw; font-size: 1.05cqw; font-style: normal; font-weight: 700; color: #c37b17; }
+.panel-start .difficulty-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: .55cqw; margin: 0; }
+.panel-start .btn-difficulty { flex-direction: column; gap: .1cqw; padding: .65cqw .3cqw; }
+.panel-start .btn-difficulty strong { font-size: 1.55cqw; }
+.panel-start .btn-difficulty span { font-size: 1.05cqw; white-space: nowrap; }
+.panel-start .btn-difficulty strong::before { content: none; }
+.panel-start .btn-difficulty.is-active {
+  border-color: #ee8b1e;
+  background: linear-gradient(180deg, #fff4d6, #ffe4a8);
+  box-shadow: 0 .38cqw 0 #e0a24a, 0 0 0 .25cqw #ffd97d;
+}
+
+.menu-guide, .rule-box {
+  text-align: left;
+  border-radius: 1.1cqw;
+  background: linear-gradient(180deg, rgba(255, 252, 244, .95), rgba(250, 238, 216, .9));
+  border: .22cqw solid #ecd0a4;
+  box-shadow: inset 0 .15cqw 0 rgba(255, 255, 255, .9);
+}
+.menu-guide { padding: .8cqw 1cqw; }
+.rule-box { padding: .75cqw 1cqw; }
+.guide-heading {
+  font-size: 1.5cqw;
+  color: #d97015;
+  margin-bottom: .5cqw;
+  letter-spacing: .05cqw;
+}
+.guide-heading small { font-size: 1.05cqw; font-weight: 500; color: #a1866f; }
+.guide-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5cqw; }
+.guide-step {
+  display: flex;
+  align-items: center;
+  gap: .55cqw;
+  padding: .5cqw .7cqw;
+  border-radius: .8cqw;
+  background: #fff;
+  border: .18cqw solid #efd9b8;
+}
+.step-num {
+  flex-shrink: 0;
+  width: 1.9cqw;
+  height: 1.9cqw;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffc15c, #ee8b1e);
+  color: #fff;
+  font-size: 1.15cqw;
+  font-weight: 900;
+  box-shadow: 0 .15cqw 0 #c46a10;
+}
+.step-icon { flex-shrink: 0; font-size: 1.8cqw; line-height: 1; }
+.guide-step b { display: block; font-size: 1.3cqw; color: #5d3f28; }
+.guide-step small { display: block; font-size: 1.05cqw; color: #8c7058; line-height: 1.3; }
+.key-tip {
+  margin: .55cqw 0 0;
+  padding: .4cqw .8cqw;
+  border-radius: .7cqw;
+  background: #fff2d1;
+  border: .15cqw dashed #e8b253;
+  font-size: 1.15cqw;
+  font-weight: 700;
+  color: #a76112;
+}
+.rules-list {
+  margin: 0;
+  padding-left: 1.5cqw;
+  font-size: 1.15cqw;
+  line-height: 1.45;
+  color: #6e533c;
+}
+.rules-list b { color: #c86210; }
+.title-emoji {
+  display: inline-block;
+  font-size: 4.6cqw;
+  margin-bottom: .6cqw;
+  filter: drop-shadow(0 .25cqw .3cqw rgba(140, 80, 30, .25));
+  animation: emoji-bob 2.4s ease-in-out infinite;
+}
+.panel h1 {
+  font-size: 5cqw;
+  color: #d97015;
+  letter-spacing: .2cqw;
+  text-shadow: 0 .2cqw 0 #fff2d4, 0 .35cqw .5cqw rgba(180, 90, 20, .25);
+}
+.panel h2 { font-size: 3.6cqw; color: #d97015; margin-bottom: 1cqw; text-shadow: 0 .15cqw 0 #fff2d4; }
+.subtitle { font-size: 1.9cqw; color: #8a6d55; margin-bottom: 2.6cqw; }
+.hint { font-size: 1.45cqw; color: #a1866f; margin-top: 2cqw; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 1.2cqw;
+  font-size: 2.1cqw;
+  font-weight: 800;
+  padding: 1.2cqw 2.8cqw;
+  transition: transform .12s ease, filter .12s ease, box-shadow .12s ease;
+}
+.btn:hover { filter: brightness(1.06); transform: translateY(-.15cqw); }
+.btn:active { transform: translateY(.25cqw); filter: brightness(.98); }
+.btn-primary {
+  color: #fff;
+  background: linear-gradient(180deg, #ffcf6b 0%, #ffa234 45%, #eb7f16 100%);
+  border: .32cqw solid #fff0c9;
+  box-shadow: 0 .45cqw 0 #c1640d, 0 .7cqw 1.2cqw rgba(150, 70, 10, .3),
+              inset 0 .2cqw 0 rgba(255, 255, 255, .65);
+  text-shadow: 0 .12cqw .2cqw rgba(130, 60, 0, .45);
+}
+.btn-primary:active { box-shadow: 0 .15cqw 0 #c1640d, inset 0 .2cqw 0 rgba(255, 255, 255, .45); }
+.btn-lg { font-size: 2.8cqw; padding: 1.5cqw 5cqw; letter-spacing: .1cqw; }
+.btn-ghost {
+  color: #81664f;
+  background: linear-gradient(180deg, #fbf0dd, #efdcc1);
+  border: .3cqw solid #e2c49a;
+  box-shadow: 0 .35cqw 0 #d7b78a;
+}
+.btn-ghost:active { box-shadow: 0 .1cqw 0 #d7b78a; }
+.btn-row { display: flex; gap: 1.6cqw; justify-content: center; }
+
+.difficulty-list { display: grid; gap: 1.2cqw; margin-bottom: 2.2cqw; }
+.btn-difficulty {
+  flex-direction: column;
+  gap: .35cqw;
+  padding: 1.35cqw 2cqw;
+  background: linear-gradient(180deg, #fffef9, #f8e7c9);
+  border: .32cqw solid #e8c596;
+  box-shadow: 0 .38cqw 0 #dcba89, inset 0 .2cqw 0 rgba(255, 255, 255, .9);
+}
+.btn-difficulty:active { box-shadow: 0 .1cqw 0 #dcba89; }
+.btn-difficulty strong { font-size: 2.4cqw; color: #d97015; }
+.btn-difficulty span { font-size: 1.6cqw; font-weight: 500; color: #8d7058; }
+.btn-difficulty[data-difficulty="easy"] strong::before { content: "🌤 "; }
+.btn-difficulty[data-difficulty="normal"] strong::before { content: "☀️ "; }
+.btn-difficulty[data-difficulty="hard"] strong::before { content: "🔥 "; }
+
+.result-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1cqw;
+  margin-bottom: 2.6cqw;
+  font-size: 1.8cqw;
+  color: var(--ink);
+}
+.result-stats div {
+  padding: 1cqw;
+  border-radius: 1cqw;
+  background: linear-gradient(180deg, #fdf3e1, #f6e6ca);
+  border: .22cqw solid #ead0a9;
+  box-shadow: inset 0 .15cqw 0 rgba(255, 255, 255, .8);
+}
+.result-stats b { color: #d97015; }
+
+.boot-error {
+  position: absolute;
+  left: 50%;
+  bottom: 2cqw;
+  z-index: 20;
+  transform: translateX(-50%);
+  width: 76cqw;
+  padding: 1.2cqw 2cqw;
+  border-radius: 1cqw;
+  background: #c0392b;
+  color: #fff;
+  font-size: 1.6cqw;
+  text-align: center;
+  line-height: 1.5;
+}
+
+/* 飘字与提示 */
+.drag-ghost {
+  position: fixed;
+  z-index: 999;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%) scale(1.15) rotate(-6deg);
+  pointer-events: none;
+  filter: drop-shadow(0 4px 8px rgba(60, 30, 0, .45));
+}
+.effect-layer { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.float-text {
+  position: absolute;
+  font-size: 2.7cqw;
+  font-weight: 900;
+  color: #ffe066;
+  text-shadow: 0 .15cqw 0 #a85d0c, 0 .3cqw .45cqw rgba(80, 40, 0, .65);
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  animation: float-up .9s ease-out forwards;
+}
+.float-text.bad { color: #ff9c8e; text-shadow: 0 .15cqw 0 #992d22, 0 .3cqw .45cqw rgba(60, 10, 10, .6); }
+.float-text.info { color: #fff; font-size: 2cqw; }
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 4cqw;
+  z-index: 9;
+  transform: translateX(-50%);
+  padding: .9cqw 2.2cqw;
+  border-radius: 2cqw;
+  background: linear-gradient(180deg, rgba(95, 68, 46, .92), rgba(65, 44, 28, .94));
+  color: #fff8e8;
+  border: .18cqw solid rgba(255, 235, 195, .45);
+  box-shadow: 0 .5cqw 1cqw rgba(0, 0, 0, .3);
+  font-size: 1.8cqw;
+  font-weight: 700;
+  pointer-events: none;
+  animation: toast-in .2s ease-out;
+}
+
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(2cqw) scale(.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes emoji-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-.45cqw); }
+}
+@keyframes float-up {
+  0% { opacity: 0; transform: translate(-50%, -20%) scale(.8); }
+  20% { opacity: 1; transform: translate(-50%, -60%) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -180%) scale(1); }
+}
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 1cqw); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes customer-in { from { opacity: 0; transform: translateY(2.5cqw); } to { opacity: 1; transform: translateY(0); } }
+.shake { animation: shake .35s ease; }
+.pop { animation: pop .25s ease; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-.6cqw) rotate(-3deg); }
+  75% { transform: translateX(.6cqw) rotate(3deg); }
+}
+@keyframes pop { 50% { transform: scale(1.12); } }
+
+/* 场景隐藏彩蛋 */
+.scene .egg { cursor: pointer; transition: filter .18s ease; }
+.scene .egg:hover { filter: drop-shadow(0 0 .9cqw #ffe066) brightness(1.08); }
+.scene .egg.is-found { filter: drop-shadow(0 0 .8cqw #ffd24a); }
+.hud-meta #hud-eggs { color: #fff3ba; font-weight: 800; }
+.hud-meta #hud-level, .hud-meta #hud-wallet { color: #fff3ba; font-weight: 800; }
+
+/* 开始页：等级/钱包徽章与可制作餐品列表 */
+.btn-sm { font-size: 1.25cqw; padding: .5cqw 1.1cqw; border-radius: .8cqw; }
+.start-header-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: .8cqw;
+  flex-shrink: 0;
+}
+.profile-badge {
+  padding: .35cqw .9cqw;
+  border-radius: .9cqw;
+  background: linear-gradient(180deg, #fff5d8, #ffe7b0);
+  border: .18cqw solid #e8c27f;
+  color: #9a5b12;
+  font-size: 1.2cqw;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.food-block {
+  padding: .65cqw .9cqw;
+  border-radius: 1.1cqw;
+  background: linear-gradient(180deg, rgba(255, 252, 244, .95), rgba(250, 238, 216, .9));
+  border: .22cqw solid #ecd0a4;
+}
+.food-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5cqw; }
+.food-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .1cqw;
+  padding: .45cqw .25cqw;
+  border-radius: .8cqw;
+  background: #fff;
+  border: .18cqw solid #ecd5b2;
+  text-align: center;
+}
+.food-item .food-ico { font-size: 1.8cqw; line-height: 1.1; }
+.food-item .food-name { font-size: 1.15cqw; font-weight: 800; color: #5d3f28; }
+.food-item .food-meta { font-size: .95cqw; color: #c07a1b; font-weight: 700; }
+.food-item.is-locked { background: #f2ece3; border-style: dashed; opacity: .82; }
+.food-item.is-locked .food-ico { filter: grayscale(1); opacity: .7; }
+.food-item.is-locked .food-name { color: #8d7b6b; }
+.food-item.is-locked .food-meta { color: #a06a2c; }
+
+/* 商店与升级弹窗 */
+.panel-shop {
+  width: 84cqw;
+  max-height: calc(100% - 2cqw);
+  padding: 1.5cqw 2.2cqw;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+.shop-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: .8cqw;
+  border-bottom: .18cqw solid #efd9b8;
+}
+.shop-header h2 { font-size: 2.8cqw; margin: 0; }
+.shop-sub { font-size: 1.2cqw; color: #8a6d55; margin: .15cqw 0 0; }
+.shop-wallet {
+  padding: .5cqw 1.2cqw;
+  border-radius: 1.2cqw;
+  background: linear-gradient(180deg, #fff2c2, #ffd97d);
+  border: .22cqw solid #e8b85c;
+  font-size: 1.8cqw;
+  font-weight: 900;
+  color: #96540c;
+  box-shadow: inset 0 .15cqw 0 rgba(255, 255, 255, .8);
+}
+.shop-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: .9cqw;
+  padding: .9cqw .2cqw;
+}
+.shop-section {
+  padding: .8cqw 1cqw;
+  border-radius: 1.1cqw;
+  background: linear-gradient(180deg, rgba(255, 252, 244, .95), rgba(250, 238, 216, .9));
+  border: .22cqw solid #ecd0a4;
+}
+.shop-section .guide-heading { margin-bottom: .55cqw; }
+.upgrade-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .7cqw; }
+.upgrade-card {
+  padding: .7cqw .9cqw;
+  border-radius: .9cqw;
+  background: #fff;
+  border: .2cqw solid #ecd5b2;
+  display: flex;
+  flex-direction: column;
+  gap: .35cqw;
+}
+.upgrade-top { display: flex; align-items: center; gap: .5cqw; }
+.upgrade-icon { font-size: 2cqw; }
+.upgrade-name { font-size: 1.45cqw; font-weight: 900; color: #5d3f28; }
+.upgrade-lv { margin-left: auto; font-size: 1.15cqw; font-weight: 900; color: #d97015; }
+.upgrade-pips { display: flex; gap: .28cqw; }
+.upgrade-pip {
+  flex: 1;
+  height: .5cqw;
+  border-radius: .3cqw;
+  background: #eee2ce;
+}
+.upgrade-pip.is-on { background: linear-gradient(90deg, #ffc85c, #ee8b1e); }
+.upgrade-effect { font-size: 1.1cqw; color: #6e533c; line-height: 1.4; }
+.upgrade-effect b { color: #c86210; }
+.upgrade-buy {
+  margin-top: auto;
+  font-size: 1.2cqw;
+  padding: .42cqw .6cqw;
+  border-radius: .7cqw;
+  color: #fff;
+  background: linear-gradient(180deg, #ffcf6b, #eb7f16);
+  border: .2cqw solid #fff0c9;
+  box-shadow: 0 .25cqw 0 #c1640d;
+  font-weight: 900;
+}
+.upgrade-buy.is-disabled {
+  color: #8d7b6b;
+  background: linear-gradient(180deg, #f4ece0, #e6d9c6);
+  border-color: #ded0bb;
+  box-shadow: 0 .2cqw 0 #cfc0ab;
+  cursor: not-allowed;
+}
+.shop-drawer {
+  display: flex;
+  align-items: center;
+  gap: .6cqw;
+  flex-wrap: wrap;
+  font-size: 1.15cqw;
+  color: #6e533c;
+}
+.shop-drawer b { color: #c86210; }
+.shop-footer {
+  flex-shrink: 0;
+  padding-top: .7cqw;
+  border-top: .18cqw solid #efd9b8;
+  display: flex;
+  justify-content: center;
+}
+.shop-footer .btn { font-size: 1.7cqw; padding: .65cqw 3.5cqw; }
+
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="stage" id="stage">
+      <!-- 中景街道与餐桌背景（纯内联 SVG，无外部图片） -->
+      <svg class="scene" id="scene" viewBox="0 0 1080 720" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#8bd7f2" /><stop offset=".6" stop-color="#c9eff8" /><stop offset="1" stop-color="#f4fbec" />
+          </linearGradient>
+          <radialGradient id="sunGlow" cx="50%" cy="50%"><stop offset="0" stop-color="#fff7cf" stop-opacity=".95"/><stop offset="1" stop-color="#fff7cf" stop-opacity="0"/></radialGradient>
+          <linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cdd2d4"/><stop offset=".5" stop-color="#dfe2e3"/><stop offset="1" stop-color="#a9b0b3"/></linearGradient>
+          <linearGradient id="tableTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0c089"/><stop offset=".5" stop-color="#dfa56a"/><stop offset="1" stop-color="#b87a41"/></linearGradient>
+          <linearGradient id="awning" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0807b"/><stop offset="1" stop-color="#d95d59"/></linearGradient>
+          <linearGradient id="pillar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2c8378"/><stop offset=".45" stop-color="#4bb5a5"/><stop offset="1" stop-color="#2b7b70"/></linearGradient>
+          <linearGradient id="busG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a5e0b8"/><stop offset="1" stop-color="#6cb98a"/></linearGradient>
+          <linearGradient id="hedgeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#92d88f"/><stop offset="1" stop-color="#4fa65d"/></linearGradient>
+        </defs>
+        <rect width="1080" height="720" fill="url(#sky)" />
+        <circle cx="780" cy="90" r="130" fill="url(#sunGlow)" />
+        <g fill="#fff" opacity=".7">
+          <ellipse cx="300" cy="72" rx="48" ry="16"/><ellipse cx="332" cy="64" rx="34" ry="18"/><ellipse cx="268" cy="66" rx="28" ry="13"/>
+          <ellipse cx="710" cy="128" rx="42" ry="12"/><ellipse cx="738" cy="122" rx="28" ry="14"/>
+        </g>
+        <!-- 远处街景建筑 -->
+        <g>
+          <rect x="0" y="70" width="248" height="205" fill="#f8e9cb" stroke="#e4cfa5" stroke-width="3"/>
+          <rect x="0" y="70" width="248" height="18" fill="#d99a79"/>
+          <g fill="#9bd8e9" stroke="#fff" stroke-width="5">
+            <rect x="22" y="108" width="54" height="58" rx="6"/><rect x="104" y="108" width="54" height="58" rx="6"/><rect x="186" y="108" width="42" height="58" rx="6"/>
+          </g>
+          <g stroke="#fff" stroke-width="2.5" opacity=".85"><path d="M49 108 V166 M131 108 V166 M207 108 V166"/></g>
+          <rect x="20" y="196" width="208" height="10" rx="3" fill="#e8c58f"/>
+          <rect x="832" y="50" width="248" height="225" fill="#f7e3bd" stroke="#e0c595" stroke-width="3"/>
+          <rect x="832" y="50" width="248" height="20" fill="#d99a79"/>
+          <g fill="#9bd8e9" stroke="#fff" stroke-width="5">
+            <rect x="856" y="96" width="50" height="62" rx="6"/><rect x="936" y="96" width="50" height="62" rx="6"/><rect x="1012" y="96" width="48" height="62" rx="6"/>
+          </g>
+          <g stroke="#fff" stroke-width="2.5" opacity=".85"><path d="M881 96 V158 M961 96 V158 M1036 96 V158"/></g>
+          <rect x="856" y="188" width="204" height="10" rx="3" fill="#e8c58f"/>
+          <rect x="390" y="118" width="300" height="120" fill="#f5ebd5" opacity=".55"/>
+        </g>
+        <!-- 红白波浪遮阳篷 -->
+        <path d="M0 48 H1080 V92 H0 Z" fill="url(#awning)" />
+        <path d="M0 92 Q45 118 90 92 Q135 118 180 92 Q225 118 270 92 Q315 118 360 92 Q405 118 450 92 Q495 118 540 92 Q585 118 630 92 Q675 118 720 92 Q765 118 810 92 Q855 118 900 92 Q945 118 990 92 Q1035 118 1080 92 Z" fill="#fff5e6" stroke="#f0d7b6" stroke-width="2"/>
+        <g stroke="#d95d59" stroke-width="3" opacity=".45"><path d="M90 92 V108 M270 92 V108 M450 92 V108 M630 92 V108 M810 92 V108 M990 92 V108"/></g>
+        <path d="M0 48 H1080" stroke="#ffb3a5" stroke-width="4" opacity=".8"/>
+        <!-- 马路、路缘与斑马线 -->
+        <path d="M0 248 L1080 248 L1080 408 L0 408 Z" fill="url(#road)" />
+        <path d="M0 248 L1080 248 L1080 262 L0 262 Z" fill="#f3d2af" stroke="#dfb68e" stroke-width="2"/>
+        <path d="M0 396 L1080 396 L1080 410 L0 410 Z" fill="#f3d2af" stroke="#dfb68e" stroke-width="2"/>
+        <g fill="#fff" opacity=".82">
+          <polygon points="112,266 142,266 130,388 90,388" /><polygon points="180,266 210,266 204,388 164,388" />
+          <polygon points="248,266 278,266 278,388 238,388" /><polygon points="802,266 832,266 842,388 802,388" />
+          <polygon points="870,266 900,266 916,388 876,388" /><polygon points="938,266 968,266 990,388 950,388" />
+        </g>
+        <g stroke="#fff8dc" stroke-width="4" stroke-dasharray="26 22" opacity=".55"><path d="M470 330 H610"/></g>
+        <!-- 路灯 -->
+        <g stroke="#5a6870" stroke-width="5" fill="none" stroke-linecap="round">
+          <path d="M124 130 V254"/><path d="M124 134 Q124 116 148 116"/><path d="M956 128 V254"/><path d="M956 132 Q956 114 932 114"/>
+        </g>
+        <circle cx="150" cy="118" r="8" fill="#fff3b8" stroke="#5a6870" stroke-width="3"/>
+        <circle cx="930" cy="116" r="8" fill="#fff3b8" stroke="#5a6870" stroke-width="3"/>
+        <!-- 公交车 -->
+        <g transform="translate(150,146)">
+          <ellipse cx="92" cy="92" rx="92" ry="10" fill="#000" opacity=".14"/>
+          <rect x="0" y="0" width="184" height="80" rx="15" fill="url(#busG)" stroke="#4e9c70" stroke-width="3"/>
+          <path d="M6 58 H178 V72 Q178 80 168 80 H16 Q6 80 6 72 Z" fill="#e9756e"/>
+          <path d="M6 58 H178" stroke="#fff6e6" stroke-width="3"/>
+          <g fill="#d9f4fa" stroke="#fff" stroke-width="3">
+            <rect x="14" y="12" width="44" height="36" rx="6"/><rect x="68" y="12" width="44" height="36" rx="6"/><rect x="122" y="12" width="50" height="36" rx="6"/>
+          </g>
+          <g fill="#fff" opacity=".45"><path d="M18 16 L28 16 L20 44 L16 44 Z M72 16 L82 16 L74 44 L70 44 Z M126 16 L136 16 L128 44 L124 44 Z"/></g>
+          <rect x="170" y="62" width="10" height="8" rx="2" fill="#fff1b0"/>
+          <circle cx="40" cy="80" r="15" fill="#3b4246" stroke="#242a2d" stroke-width="2"/><circle cx="40" cy="80" r="6" fill="#dfe4e6"/>
+          <circle cx="144" cy="80" r="15" fill="#3b4246" stroke="#242a2d" stroke-width="2"/><circle cx="144" cy="80" r="6" fill="#dfe4e6"/>
+        </g>
+        <!-- 绿篱与花点 -->
+        <g fill="url(#hedgeG)" stroke="#54a763" stroke-width="1.5">
+          <circle cx="585" cy="254" r="34"/><circle cx="625" cy="236" r="42"/><circle cx="665" cy="256" r="32"/>
+          <circle cx="55" cy="254" r="33"/><circle cx="100" cy="240" r="38"/>
+          <circle cx="1008" cy="254" r="34"/><circle cx="1050" cy="240" r="38"/>
+        </g>
+        <g fill="#ffd9e3" opacity=".9"><circle cx="608" cy="232" r="3"/><circle cx="645" cy="222" r="3.5"/><circle cx="82" cy="232" r="3"/><circle cx="1032" cy="232" r="3"/></g>
+        <!-- 人行道与地砖线 -->
+        <rect x="0" y="310" width="1080" height="110" fill="#f5dcb9"/>
+        <g stroke="#e3c295" stroke-width="2" opacity=".65"><path d="M0 344 H1080 M0 380 H1080 M180 310 V344 M420 310 V344 M660 310 V344 M900 310 V344 M90 344 V380 M330 344 V380 M570 344 V380 M810 344 V380"/></g>
+        <!-- 两张圆桌与木椅 -->
+        <g>
+          <ellipse cx="332" cy="395" rx="120" ry="16" fill="#000" opacity=".12"/>
+          <rect x="218" y="300" width="26" height="86" rx="6" fill="#a96f3e" stroke="#8a572e" stroke-width="2"/>
+          <rect x="202" y="246" width="58" height="66" rx="8" fill="#cf955c" stroke="#9d6838" stroke-width="3"/>
+          <g stroke="#ad7642" stroke-width="2.5"><path d="M212 262 H250 M212 276 H250 M212 290 H250"/></g>
+          <ellipse cx="332" cy="330" rx="146" ry="54" fill="url(#tableTop)" stroke="#9d6838" stroke-width="5"/>
+          <ellipse cx="332" cy="324" rx="132" ry="44" fill="none" stroke="#fff0cf" stroke-width="2" opacity=".55"/>
+          <rect x="322" y="330" width="20" height="72" fill="#a56d3c" stroke="#87572e" stroke-width="2"/>
+          <ellipse cx="332" cy="402" rx="46" ry="9" fill="#8f5b30"/>
+          <rect x="648" y="300" width="26" height="86" rx="6" fill="#a96f3e" stroke="#8a572e" stroke-width="2"/>
+          <rect x="632" y="246" width="58" height="66" rx="8" fill="#cf955c" stroke="#9d6838" stroke-width="3"/>
+          <g stroke="#ad7642" stroke-width="2.5"><path d="M642 262 H680 M642 276 H680 M642 290 H680"/></g>
+          <ellipse cx="762" cy="330" rx="146" ry="54" fill="url(#tableTop)" stroke="#9d6838" stroke-width="5"/>
+          <ellipse cx="762" cy="324" rx="132" ry="44" fill="none" stroke="#fff0cf" stroke-width="2" opacity=".55"/>
+          <rect x="752" y="330" width="20" height="72" fill="#a56d3c" stroke="#87572e" stroke-width="2"/>
+          <ellipse cx="762" cy="402" rx="46" ry="9" fill="#8f5b30"/>
+          <!-- 桌上的小茶杯 -->
+          <g><ellipse cx="270" cy="314" rx="10" ry="4" fill="#fff7e6" stroke="#d6bfa0" stroke-width="1.5"/><path d="M261 314 L263 325 Q270 328 277 325 L279 314 Z" fill="#fff" stroke="#d6bfa0" stroke-width="1.5"/></g>
+          <g><ellipse cx="830" cy="314" rx="10" ry="4" fill="#fff7e6" stroke="#d6bfa0" stroke-width="1.5"/><path d="M821 314 L823 325 Q830 328 837 325 L839 314 Z" fill="#fff" stroke="#d6bfa0" stroke-width="1.5"/></g>
+        </g>
+        <!-- 店面两侧立柱与橱窗装饰 -->
+        <path d="M0 0 L88 0 L152 420 L0 420 Z" fill="url(#pillar)" stroke="#246b62" stroke-width="6" />
+        <path d="M1080 0 L992 0 L928 420 L1080 420 Z" fill="url(#pillar)" stroke="#246b62" stroke-width="6" />
+        <path d="M88 0 L152 420" stroke="#9ee6d5" stroke-width="4" opacity=".5"/>
+        <path d="M992 0 L928 420" stroke="#9ee6d5" stroke-width="4" opacity=".5"/>
+        <g opacity=".9">
+          <circle cx="42" cy="248" r="9" fill="#f6a5b5"/><circle cx="42" cy="248" r="3.5" fill="#ffe27a"/>
+          <rect x="1018" y="220" width="44" height="44" rx="5" fill="#fffdf4" stroke="#e0d6bd" stroke-width="3" transform="rotate(-8 1040 242)"/>
+          <g fill="#4a4038" transform="rotate(-8 1040 242)"><rect x="1025" y="227" width="10" height="10"/><rect x="1037" y="227" width="10" height="10"/><rect x="1025" y="239" width="10" height="10"/><rect x="1037" y="239" width="6" height="6"/><rect x="1045" y="247" width="6" height="6"/></g>
+        </g>
+      </svg>
+
+      <!-- 顶部 UI 栏 -->
+      <header class="hud">
+        <div class="hud-bar">
+          <div class="hud-coin">
+            <svg class="coin-icon" viewBox="0 0 36 36" aria-hidden="true">
+              <defs><radialGradient id="coinG" cx="35%" cy="30%"><stop offset="0" stop-color="#fff5b0"/><stop offset=".55" stop-color="#ffd24a"/><stop offset="1" stop-color="#e3951c"/></radialGradient></defs>
+              <circle cx="18" cy="18" r="16" fill="url(#coinG)" stroke="#fff3c4" stroke-width="2"/>
+              <circle cx="18" cy="18" r="12" fill="none" stroke="#d48914" stroke-width="1.3"/>
+              <path d="M11 13 H25 M18 11 V26 M13 18 Q18 15 23 18 M13 22 Q18 19 23 22" stroke="#c47a0e" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+              <ellipse cx="13" cy="10" rx="4" ry="2" fill="#fff" opacity=".65" transform="rotate(-25 13 10)"/>
+            </svg>
+            <span id="hud-coins">0</span>
+          </div>
+          <div class="hud-satisfaction">
+            <div class="hud-progress"><div class="hud-progress-fill" id="hud-satisfaction-fill"></div></div>
+            <span class="hud-progress-text" id="hud-satisfaction-text">100/100</span>
+          </div>
+          <div class="hud-meta"><span id="hud-goal">目标 0/200</span><span id="hud-time">90s</span><span id="hud-eggs">✨0/3</span><span id="hud-level">Lv.1</span><span id="hud-wallet">💰0</span></div>
+          <div class="hud-customers">
+            <svg class="person-icon" viewBox="0 0 32 32" aria-hidden="true">
+              <circle cx="16" cy="10" r="7" fill="#62c6f5" stroke="#e9fbff" stroke-width="1.8"/>
+              <path d="M4 30 Q5 19 16 19 Q27 19 28 30 Z" fill="#3ba7e0" stroke="#e9fbff" stroke-width="1.8"/>
+              <circle cx="13.5" cy="9.5" r="1.2" fill="#fff"/><circle cx="18.5" cy="9.5" r="1.2" fill="#fff"/>
+              <path d="M13 12.5 Q16 15 19 12.5" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <span id="hud-customer-count">0</span>
+          </div>
+        </div>
+        <button class="pause-btn" data-action="pause" aria-label="暂停"><span class="pause-bars"></span></button>
+      </header>
+
+      <!-- 顾客区（节点由 renderer.js 动态生成） -->
+      <div class="customer-zone" id="customer-zone"></div>
+
+      <!-- 前景操作台 -->
+      <div class="counter">
+        <div class="counter-surface">
+          <div class="steamer-group">
+            <button class="station steamer" data-action="cook" data-station="0" aria-label="蒸笼 1 制作包子">
+              <span class="steam-puff"></span>
+              <span class="steamer-lid"></span>
+              <span class="steamer-body"></span>
+              <span class="station-progress"><span class="station-progress-fill"></span></span>
+              <span class="station-tag">包子</span>
+            </button>
+            <button class="station steamer" data-action="cook" data-station="1" aria-label="蒸笼 2 制作包子">
+              <span class="steam-puff"></span>
+              <span class="steamer-lid"></span>
+              <span class="steamer-body"></span>
+              <span class="station-progress"><span class="station-progress-fill"></span></span>
+              <span class="station-tag">包子</span>
+            </button>
+          </div>
+
+          <div class="board" id="tray-board"></div>
+
+          <div class="special-group">
+            <button class="station changfen-station" data-action="cook" data-station="3" aria-label="肠粉蒸炉制作肠粉">
+              <span class="steam-puff"></span>
+              <span class="cf-tray"></span>
+              <span class="cf-rolls"></span>
+              <span class="station-progress"><span class="station-progress-fill"></span></span>
+              <span class="station-tag">肠粉</span>
+              <span class="station-lock">🔒 Lv.2</span>
+            </button>
+            <button class="station noodle-station" data-action="cook" data-station="4" aria-label="汤面锅制作汤面">
+              <span class="steam-puff"></span>
+              <span class="nm-pot"></span>
+              <span class="nm-broth"></span>
+              <span class="nm-chopsticks"></span>
+              <span class="station-progress"><span class="station-progress-fill"></span></span>
+              <span class="station-tag">汤面</span>
+              <span class="station-lock">🔒 Lv.3</span>
+            </button>
+          </div>
+
+          <div class="soy-group">
+            <div class="soy-cup" aria-hidden="true"><span class="straw"></span></div>
+            <button class="station soy-machine" data-action="cook" data-station="2" aria-label="豆浆机制作豆浆">
+              <span class="steam-puff"></span>
+              <span class="soy-lid"></span>
+              <span class="soy-tank"></span>
+              <span class="soy-tap"></span>
+              <span class="station-progress"><span class="station-progress-fill"></span></span>
+              <span class="station-tag">豆浆</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="counter-front">
+          <div class="drawer-bar">
+            <span class="drawer-label">🗄️ 抽屉 <b id="drawer-used">0/4</b></span>
+            <span class="drawer-summary" id="drawer-summary">暂无暂存</span>
+            <button class="shop-mini-btn" data-action="open-shop">🛒 商店</button>
+          </div>
+          <div class="ingredient-row" id="drawer-row">
+            <button class="ingredient-bin drawer-slot" data-action="drawer" data-slot="0" aria-label="抽屉槽 1"></button>
+            <button class="ingredient-bin drawer-slot" data-action="drawer" data-slot="1" aria-label="抽屉槽 2"></button>
+            <button class="ingredient-bin drawer-slot" data-action="drawer" data-slot="2" aria-label="抽屉槽 3"></button>
+            <button class="ingredient-bin drawer-slot" data-action="drawer" data-slot="3" aria-label="抽屉槽 4"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 飘字与提示层 -->
+      <div class="effect-layer" id="effect-layer"></div>
+      <div class="toast hidden" id="toast"></div>
+
+      <!-- MENU：独立开始页（场景选择 + 难度选择 + 操作指南 + 游戏规则 + 固定开始按钮） -->
+      <div class="screen" id="screen-menu">
+        <div class="panel panel-start">
+          <div class="start-header">
+            <div class="title-emoji">🥟🥛</div>
+            <div>
+              <h1>早餐店模拟器</h1>
+              <p class="subtitle">蒸包子 · 磨豆浆 · 服务每一位早起的客人</p>
+            </div>
+            <div class="start-header-right">
+              <span class="profile-badge" id="menu-profile">Lv.1 · 经验 0/30 · 💰0</span>
+              <button class="btn btn-ghost btn-sm" data-action="open-shop">🛒 商店与升级</button>
+            </div>
+          </div>
+
+          <div class="start-body">
+            <section class="start-col">
+              <div class="start-block">
+                <h3 class="guide-heading">🗺️ 选择营业场景 <small>每场景藏有 3 个彩蛋</small></h3>
+                <div class="scene-grid">
+                  <button class="scene-card is-active" data-action="choose-scene" data-scene="street">
+                    <span class="scene-thumb thumb-street">🏙️</span>
+                    <span class="scene-info"><b>街角早餐铺</b><small>阳光、公交与老街坊</small><em class="egg-progress" id="egg-progress-street">彩蛋 0/3</em></span>
+                  </button>
+                  <button class="scene-card" data-action="choose-scene" data-scene="campus">
+                    <span class="scene-thumb thumb-campus">🎒</span>
+                    <span class="scene-info"><b>校园门口</b><small>朗朗书声与下课铃</small><em class="egg-progress" id="egg-progress-campus">彩蛋 0/3</em></span>
+                  </button>
+                  <button class="scene-card" data-action="choose-scene" data-scene="night">
+                    <span class="scene-thumb thumb-night">🏮</span>
+                    <span class="scene-info"><b>夜市灯火</b><small>灯笼、霓虹与晚风</small><em class="egg-progress" id="egg-progress-night">彩蛋 0/3</em></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="start-block">
+                <h3 class="guide-heading">⚙️ 选择难度</h3>
+                <div class="difficulty-list">
+                  <button class="btn btn-difficulty" data-action="choose-difficulty" data-difficulty="easy">
+                    <strong>简单</strong><span>出客 4s · 耐心 20s · 目标 100</span>
+                  </button>
+                  <button class="btn btn-difficulty is-active" data-action="choose-difficulty" data-difficulty="normal">
+                    <strong>普通</strong><span>出客 2.5s · 耐心 12s · 目标 200</span>
+                  </button>
+                  <button class="btn btn-difficulty" data-action="choose-difficulty" data-difficulty="hard">
+                    <strong>困难</strong><span>出客 1.5s · 耐心 8s · 目标 300</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="start-block food-block">
+                <h3 class="guide-heading">📋 可制作餐品 <small>达到等级自动解锁</small></h3>
+                <div class="food-list" id="menu-food-list"></div>
+              </div>
+            </section>
+
+            <section class="start-col">
+              <div class="start-block menu-guide">
+                <h3 class="guide-heading">📖 操作指南 · 怎么出餐</h3>
+                <div class="guide-grid">
+                  <div class="guide-step"><span class="step-num">1</span><span class="step-icon">💬</span><div><b>看订单</b><small>顾客气泡里的 🥟 包子 / 🥛 豆浆</small></div></div>
+                  <div class="guide-step"><span class="step-num">2</span><span class="step-icon">🔥</span><div><b>点设备制作</b><small>左侧 2 个蒸笼做包子，右侧豆浆机做豆浆</small></div></div>
+                  <div class="guide-step"><span class="step-num">3</span><span class="step-icon">🍽</span><div><b>等成品进托盘</b><small>进度条满后自动放到中间 2 个托盘</small></div></div>
+                  <div class="guide-step"><span class="step-num">4</span><span class="step-icon">🤝</span><div><b>三种方式出餐</b><small>点托盘餐品自动给最急的顾客 / 拖到顾客身上 / 直接点顾客</small></div></div>
+                </div>
+                <p class="key-tip">💡 点餐品或拖给顾客都能出餐；直接点顾客也会自动匹配托盘食物</p>
+              </div>
+
+              <div class="start-block rule-box">
+                <h3 class="guide-heading">🎯 游戏规则</h3>
+                <ul class="rules-list">
+                  <li>顾客耐心条降到 0 会生气离开，<b>满意度 -18</b>、连击清零</li>
+                  <li>出餐正确得金币并加满意度，<b>连续出餐触发连击加成</b>（最高 +100%）</li>
+                  <li>托盘最多放 2 份成品，满了需先出餐才能继续制作</li>
+                  <li>达到<b>目标金币</b>获胜；满意度归零或 <b>90 秒</b>结束未达标则失败</li>
+                  <li>场景里藏有<b>隐藏彩蛋</b>，营业中点开可获一次性奖励（+3 金币 / +2 满意度）</li>
+                  <li>托盘成品可点「存入」或拖到<b>抽屉（4 格）</b>暂存，点抽屉取出后继续售卖；抽屉跨局保存</li>
+                  <li>成功出餐积攒经验，<b>升级解锁肠粉 / 汤面</b>；商店可永久升级速度、餐盘与收益</li>
+                  <li>右上角橙色按钮或 <b>Esc / P</b> 可暂停</li>
+                </ul>
+              </div>
+            </section>
+          </div>
+
+          <div class="start-footer">
+            <button class="btn btn-primary btn-lg" data-action="start">✨ 开始营业</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SHOP：商店与升级 / 餐品解锁 / 抽屉存货 -->
+      <div class="screen hidden" id="screen-shop">
+        <div class="panel panel-shop">
+          <div class="shop-header">
+            <div>
+              <h2>🛒 商店与升级</h2>
+              <p class="shop-sub" id="shop-profile">Lv.1 · 经验 0/30 · 可制作 2 种餐品</p>
+            </div>
+            <div class="shop-wallet">💰 <b id="shop-wallet">0</b></div>
+          </div>
+          <div class="shop-body">
+            <div class="shop-section">
+              <h3 class="guide-heading">⚡ 店铺升级 <small>永久生效 · 每项最高 5 级</small></h3>
+              <div class="upgrade-grid" id="upgrade-grid"></div>
+            </div>
+            <div class="shop-section">
+              <h3 class="guide-heading">📋 餐品解锁 <small>达到等级自动解锁新菜品</small></h3>
+              <div class="food-list" id="shop-food-list"></div>
+            </div>
+            <div class="shop-section">
+              <h3 class="guide-heading">🗄️ 抽屉存货 <small>跨局持久保存 · 营业中可取出售卖</small></h3>
+              <div class="shop-drawer" id="shop-drawer"></div>
+            </div>
+          </div>
+          <div class="shop-footer">
+            <button class="btn btn-primary" data-action="close-shop">返回</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAUSED -->
+      <div class="screen hidden" id="screen-pause">
+        <div class="panel">
+          <h2>已暂停</h2>
+          <p class="subtitle">喝口水，歇一会儿</p>
+          <div class="btn-row">
+            <button class="btn btn-primary" data-action="resume">继续营业</button>
+            <button class="btn btn-ghost" data-action="open-shop">🛒 商店</button>
+            <button class="btn btn-ghost" data-action="to-menu">返回开始页</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- GAME_OVER / WIN -->
+      <div class="screen hidden" id="screen-result">
+        <div class="panel">
+          <h2 id="result-title">营业结束</h2>
+          <p class="subtitle" id="result-reason"></p>
+          <div class="result-stats" id="result-stats"></div>
+          <div class="btn-row">
+            <button class="btn btn-primary" data-action="restart">再来一局</button>
+            <button class="btn btn-ghost" data-action="open-shop">🛒 商店</button>
+            <button class="btn btn-ghost" data-action="to-menu">返回开始页</button>
+          </div>
+        </div>
+      </div>
+    </div>
+      </div>
+  <script>
+const BS = window.BS = window.BS || {};
+
+/* src/config.js */
+(function(){
+/**
+ * config.js：集中管理难度、食物、设备与计分等全部数值参数
+ */
+
+const GAME = {
+  stageDuration: 90,       // 单局时长（秒）
+  maxTrays: 2,             // 托盘基础数量（升级可增加）
+  drawerCapacity: 4,       // 抽屉储物槽位上限
+  startSatisfaction: 100,  // 初始满意度
+  maxSatisfaction: 100,    // 满意度上限
+  firstSpawnDelay: 1.0,    // 首位顾客出现延迟（秒）
+  comboStep: 0.2,          // 每连击一层加成比例
+  comboMaxBonus: 1.0,      // 连击加成上限（+100%）
+  urgentRatio: 0.3,        // 耐心低于该比例时变黄
+};
+
+const DIFFICULTIES = {
+  easy:   { key: 'easy',   label: '简单', spawnInterval: 4,   patience: 20, targetCoins: 100, maxCustomers: 2 },
+  normal: { key: 'normal', label: '普通', spawnInterval: 2.5, patience: 12, targetCoins: 200, maxCustomers: 3 },
+  hard:   { key: 'hard',   label: '困难', spawnInterval: 1.5, patience: 8,  targetCoins: 300, maxCustomers: 3 },
+};
+
+const FOODS = {
+  baozi:    { id: 'baozi',    name: '包子', icon: '🥟', cookTime: 2.0, coins: 10, satisfaction: 6, unlockLevel: 1 },
+  soy:      { id: 'soy',      name: '豆浆', icon: '🥛', cookTime: 2.4, coins: 12, satisfaction: 6, unlockLevel: 1 },
+  changfen: { id: 'changfen', name: '肠粉', icon: '🍥', cookTime: 2.8, coins: 18, satisfaction: 8, unlockLevel: 2 },
+  tangmian: { id: 'tangmian', name: '汤面', icon: '🍜', cookTime: 3.2, coins: 22, satisfaction: 9, unlockLevel: 3 },
+};
+
+const STATIONS = [
+  { id: 0, type: 'baozi',    name: '蒸笼 1' },
+  { id: 1, type: 'baozi',    name: '蒸笼 2' },
+  { id: 2, type: 'soy',      name: '豆浆机' },
+  { id: 3, type: 'changfen', name: '肠粉蒸炉' },
+  { id: 4, type: 'tangmian', name: '汤面锅' },
+];
+
+const SCORE = {
+  angryPenalty: 18,        // 顾客等不及离开扣除的满意度
+};
+
+/** 玩家等级与经验：每级所需经验 = baseXp + (level - 1) * growth */
+const LEVEL = {
+  maxLevel: 5,
+  xpPerServe: 10,          // 每次成功出餐获得经验
+  baseXp: 30,              // 1 → 2 级所需经验
+  growth: 20,              // 每级经验需求增量
+};
+
+function xpForLevel(level) {
+  return LEVEL.baseXp + (level - 1) * LEVEL.growth;
+}
+
+/** 商店升级项：每项 5 级，costs[i] 为升到 i+1 级的价格 */
+const UPGRADES = {
+  speed: {
+    key: 'speed', name: '出餐速度', icon: '⚡', maxLevel: 5,
+    costs: [20, 40, 70, 110, 160],
+    factors: [1, 0.85, 0.72, 0.6, 0.5, 0.42], // 制作耗时倍率
+    effectText(level) {
+      return `制作耗时 ×${this.factors[level].toFixed(2)}`;
+    },
+  },
+  trays: {
+    key: 'trays', name: '餐盘数量', icon: '🍽️', maxLevel: 5,
+    costs: [25, 50, 85, 130, 190],
+    trayCount(level) {
+      return GAME.maxTrays + level;
+    },
+    effectText(level) {
+      return `托盘 ${this.trayCount(level)} 个`;
+    },
+  },
+  coins: {
+    key: 'coins', name: '出餐金额', icon: '🪙', maxLevel: 5,
+    costs: [30, 60, 100, 150, 220],
+    bonusPerLevel: 2,
+    effectText(level) {
+      return `每单额外 +${this.bonusPerLevel * level} 金币`;
+    },
+  },
+};
+
+const UPGRADE_KEYS = Object.keys(UPGRADES);
+
+const EGG_REWARD = { coins: 3, satisfaction: 2 };
+
+/** 营业场景与隐藏彩蛋（每个场景 2~3 个） */
+const SCENES = {
+  street: {
+    key: 'street', label: '街角早餐铺', icon: '🏙️', desc: '阳光、公交与老街坊',
+    eggs: [
+      { id: 'street-bus',    name: '早班公交', hint: '点一点马路上的公交车', message: '滴——公交向你鸣笛致意！' },
+      { id: 'street-qr',     name: '隐藏菜单', hint: '点一点柱子上的二维码牌', message: '扫码解锁老板私藏小料！' },
+      { id: 'street-cat',    name: '橘猫店长', hint: '绿篱里好像藏着什么…',   message: '喵~ 橘猫蹭了蹭你的裤腿！' },
+    ],
+  },
+  campus: {
+    key: 'campus', label: '校园门口', icon: '🎒', desc: '朗朗书声与下课铃',
+    eggs: [
+      { id: 'campus-bell',  name: '上课铃',   hint: '校门上挂着一口铜铃', message: '叮铃铃~ 同学们围过来了！' },
+      { id: 'campus-bike',  name: '单车铃',   hint: '门口停着一辆自行车', message: '叮！车铃清脆地响了一声。' },
+      { id: 'campus-board', name: '今日特价', hint: '留意门口的公告栏',   message: '黑板写着：豆浆加料不加价！' },
+    ],
+  },
+  night: {
+    key: 'night', label: '夜市灯火', icon: '🏮', desc: '灯笼、霓虹与晚风',
+    eggs: [
+      { id: 'night-lantern', name: '点亮灯笼', hint: '屋檐下挂着一串红灯笼', message: '灯笼亮了，夜市更热闹啦！' },
+      { id: 'night-moon',    name: '许愿月亮', hint: '抬头看看夜空',       message: '对月亮许愿，生意更红火！' },
+      { id: 'night-sign',    name: '霓虹招牌', hint: '闪亮的招牌能点吗？', message: '霓虹闪烁：深夜早餐不打烊！' },
+    ],
+  },
+};
+
+BS.config = { GAME, DIFFICULTIES, FOODS, STATIONS, SCORE, LEVEL, UPGRADES, UPGRADE_KEYS, EGG_REWARD, SCENES, xpForLevel };
+})();
+
+/* src/systems/progressSystem.js */
+(function(){
+/**
+ * progressSystem.js：持久档案（钱包、等级、经验、商店升级、抽屉）与结算入账
+ */
+const { GAME, LEVEL, UPGRADES, UPGRADE_KEYS, FOODS, xpForLevel } = BS.config;
+
+const STORAGE_KEY = 'breakfast-shop-save-v1';
+
+function defaultProfile() {
+  return {
+    wallet: 0,
+    level: 1,
+    xp: 0,
+    upgrades: { speed: 0, trays: 0, coins: 0 },
+    drawer: Array.from({ length: GAME.drawerCapacity }, () => null),
+  };
+}
+
+function sanitize(raw) {
+  const base = defaultProfile();
+  if (!raw || typeof raw !== 'object') return base;
+  base.wallet = Math.max(0, Math.floor(Number(raw.wallet) || 0));
+  base.level = Math.min(LEVEL.maxLevel, Math.max(1, Math.floor(Number(raw.level) || 1)));
+  base.xp = Math.max(0, Math.floor(Number(raw.xp) || 0));
+  if (raw.upgrades && typeof raw.upgrades === 'object') {
+    for (const key of UPGRADE_KEYS) {
+      const lv = Math.floor(Number(raw.upgrades[key]) || 0);
+      base.upgrades[key] = Math.min(UPGRADES[key].maxLevel, Math.max(0, lv));
+    }
+  }
+  if (Array.isArray(raw.drawer)) {
+    base.drawer = base.drawer.map((_, i) => (FOODS[raw.drawer[i]] ? raw.drawer[i] : null));
+  }
+  return base;
+}
+
+let profile = defaultProfile();
+
+/** 读取持久化档案；file:// 或隐私模式下失败时退回内存档案 */
+function loadProfile() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) profile = sanitize(JSON.parse(raw));
+    }
+  } catch (_) {
+    // 忽略存储不可用，保持内存档案
+  }
+  return profile;
+}
+
+function saveProfile() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    }
+  } catch (_) {
+    // 忽略存储不可用
+  }
+  return profile;
+}
+
+function getProfile() {
+  return profile;
+}
+
+/** 把持久档案同步到当前 state（每局开始与加载时调用） */
+function syncState(state) {
+  state.wallet = profile.wallet;
+  state.level = profile.level;
+  state.xp = profile.xp;
+  state.upgrades = { ...profile.upgrades };
+  state.drawer = [...profile.drawer];
+  return state;
+}
+
+function syncDrawer(state) {
+  profile.drawer = [...state.drawer];
+  saveProfile();
+}
+
+function unlockedFoods(level) {
+  return Object.keys(FOODS).filter(key => FOODS[key].unlockLevel <= level);
+}
+
+/** 成功出餐获得经验；达到阈值自动升级并持久化 */
+function addXp(state, amount, hooks = {}) {
+  if (state.level >= LEVEL.maxLevel) {
+    state.xp = 0;
+    return 0;
+  }
+  state.xp += amount;
+  let levels = 0;
+  while (state.level < LEVEL.maxLevel && state.xp >= xpForLevel(state.level)) {
+    state.xp -= xpForLevel(state.level);
+    state.level += 1;
+    levels += 1;
+  }
+  if (state.level >= LEVEL.maxLevel) state.xp = 0;
+  profile.level = state.level;
+  profile.xp = state.xp;
+  saveProfile();
+  if (levels > 0) hooks.onLevelUp?.(state.level, unlockedFoods(state.level));
+  return levels;
+}
+
+/** 商店购买升级；金币不足或满级均不扣款 */
+function buyUpgrade(state, key, hooks = {}) {
+  const def = UPGRADES[key];
+  if (!def) return false;
+  const level = state.upgrades[key] || 0;
+  if (level >= def.maxLevel) {
+    hooks.onHint?.(`${def.name}已达最高等级`);
+    return false;
+  }
+  const cost = def.costs[level];
+  if (state.wallet < cost) {
+    hooks.onNoCoins?.(def.name, cost - state.wallet);
+    return false;
+  }
+  state.wallet -= cost;
+  state.upgrades[key] = level + 1;
+  if (key === 'trays') state.trays.push(null);
+  profile.wallet = state.wallet;
+  profile.upgrades = { ...state.upgrades };
+  saveProfile();
+  hooks.onUpgraded?.(def, level + 1, cost);
+  return true;
+}
+
+/** 单局结束把本局金币并入持久钱包，只结算一次 */
+function settleRun(state) {
+  if (state.settled) return 0;
+  state.settled = true;
+  state.wallet += state.coins;
+  profile.wallet = state.wallet;
+  saveProfile();
+  return state.coins;
+}
+
+loadProfile();
+
+BS.progressSystem = { loadProfile, saveProfile, getProfile, syncState, syncDrawer, unlockedFoods, addXp, buyUpgrade, settleRun };
+})();
+
+/* src/state.js */
+(function(){
+/**
+ * state.js：全局游戏状态管理（金币、满意度、时间、顾客列表、场景、制作槽与托盘）
+ */
+const { GAME, DIFFICULTIES, SCENES, STATIONS, SCORE, UPGRADES } = BS.config;
+const { syncState } = BS.progressSystem;
+
+let state = null;
+
+function createState(difficultyKey = 'normal', phase = 'MENU', sceneKey = 'street') {
+  const diff = DIFFICULTIES[difficultyKey] || DIFFICULTIES.normal;
+  const scene = SCENES[sceneKey] || SCENES.street;
+  const fresh = {
+    phase,
+    menuScene: scene.key,
+    menuDifficulty: diff.key,
+    sceneKey: scene.key,
+    scene,
+    difficulty: diff,
+    coins: 0,                // 本局金币（用于胜负判定，结束后并入钱包）
+    wallet: 0,               // 持久钱包（用于商店消费）
+    level: 1,
+    xp: 0,
+    upgrades: { speed: 0, trays: 0, coins: 0 },
+    drawer: Array.from({ length: GAME.drawerCapacity }, () => null),
+    settled: false,
+    shopReturn: 'MENU',
+    satisfaction: GAME.startSatisfaction,
+    combo: 0,
+    maxCombo: 0,
+    served: 0,
+    lost: 0,
+    foundEggs: [],
+    elapsed: 0,
+    timeLeft: GAME.stageDuration,
+    spawnTimer: GAME.firstSpawnDelay,
+    nextCustomerId: 1,
+    customers: [],
+    stations: STATIONS.map(s => ({ ...s, status: 'idle', progress: 0 })),
+    trays: [],
+    resultReason: '',
+    penalty: SCORE.angryPenalty,
+  };
+  syncState(fresh);
+  fresh.trays = Array.from({ length: UPGRADES.trays.trayCount(fresh.upgrades.trays) }, () => null);
+  return fresh;
+}
+
+function resetState(difficultyKey = 'normal', phase = 'PLAYING', sceneKey = null) {
+  const keepScene = sceneKey || state?.menuScene || 'street';
+  state = createState(difficultyKey, phase, keepScene);
+  return state;
+}
+
+function getState() {
+  return state;
+}
+
+BS.state = { createState, resetState, getState };
+})();
+
+/* src/utils/dom.js */
+(function(){
+/**
+ * utils/dom.js：DOM 查询、创建与事件委托辅助函数
+ */
+
+function qs(selector, root = document) {
+  return root.querySelector(selector);
+}
+
+function qsa(selector, root = document) {
+  return Array.from(root.querySelectorAll(selector));
+}
+
+function create(tag, className = '') {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  return node;
+}
+
+/** 在 root 上只绑定一次监听器，通过 selector 匹配实际点击目标 */
+function delegate(root, type, selector, handler) {
+  root.addEventListener(type, event => {
+    const target = event.target.closest(selector);
+    if (target && root.contains(target)) handler(target, event);
+  });
+}
+
+BS.dom = { qs, qsa, create, delegate };
+})();
+
+/* src/systems/customerSystem.js */
+(function(){
+/**
+ * customerSystem.js：顾客生成、点单、耐心倒计时与离场逻辑
+ */
+const { FOODS, GAME } = BS.config;
+const { unlockedFoods } = BS.progressSystem;
+
+function spawnCustomer(state) {
+  const id = state.nextCustomerId++;
+  const foodKeys = unlockedFoods(state.level || 1);
+  const food = foodKeys[Math.floor(Math.random() * foodKeys.length)];
+  const customer = {
+    id,
+    food,
+    patience: state.difficulty.patience,
+    maxPatience: state.difficulty.patience,
+    avatar: id % 4,
+  };
+  state.customers.push(customer);
+  return customer;
+}
+
+function removeCustomer(state, id) {
+  const index = state.customers.findIndex(c => c.id === id);
+  if (index === -1) return null;
+  return state.customers.splice(index, 1)[0];
+}
+
+function updateCustomers(state, dt, hooks = {}) {
+  state.spawnTimer -= dt;
+  if (state.spawnTimer <= 0) {
+    if (state.customers.length < state.difficulty.maxCustomers) spawnCustomer(state);
+    state.spawnTimer = state.difficulty.spawnInterval;
+  }
+
+  for (let i = state.customers.length - 1; i >= 0; i--) {
+    const customer = state.customers[i];
+    customer.patience -= dt;
+    if (customer.patience <= 0) {
+      removeCustomer(state, customer.id);
+      hooks.onCustomerAngry?.(customer);
+    }
+  }
+}
+
+function getUrgentRatio() {
+  return GAME.urgentRatio;
+}
+
+BS.customerSystem = { spawnCustomer, removeCustomer, updateCustomers, getUrgentRatio };
+})();
+
+/* src/systems/sceneSystem.js */
+(function(){
+/**
+ * sceneSystem.js：营业场景切换与隐藏彩蛋触发
+ */
+const { SCENES, EGG_REWARD, GAME } = BS.config;
+
+// 会话内累计发现的彩蛋（file:// 下不依赖 localStorage）
+const discovered = new Set();
+
+function getScene(key) {
+  return SCENES[key] || SCENES.street;
+}
+
+function isEggFound(id) {
+  return discovered.has(id);
+}
+
+function foundEggCount(sceneKey) {
+  return getScene(sceneKey).eggs.filter(e => discovered.has(e.id)).length;
+}
+
+function setScene(state, key) {
+  if (!SCENES[key]) return false;
+  state.sceneKey = key;
+  state.scene = SCENES[key];
+  return true;
+}
+
+function triggerEgg(state, eggId, hooks = {}) {
+  if (state.phase !== 'PLAYING') return false;
+  const egg = getScene(state.sceneKey).eggs.find(e => e.id === eggId);
+  if (!egg) return false;
+  if (state.foundEggs.includes(eggId)) {
+    hooks.onEggRepeat?.(egg);
+    return false;
+  }
+  state.foundEggs.push(eggId);
+  discovered.add(eggId);
+  state.coins += EGG_REWARD.coins;
+  state.satisfaction = Math.min(GAME.maxSatisfaction, state.satisfaction + EGG_REWARD.satisfaction);
+  hooks.onEggFound?.(egg, { ...EGG_REWARD });
+  return true;
+}
+
+BS.sceneSystem = { getScene, isEggFound, foundEggCount, setScene, triggerEgg };
+})();
+
+/* src/systems/cookingSystem.js */
+(function(){
+/**
+ * cookingSystem.js：蒸笼/豆浆机制作、托盘出餐与食材交互
+ */
+const { FOODS, UPGRADES } = BS.config;
+const { removeCustomer } = BS.customerSystem;
+const { unlockedFoods } = BS.progressSystem;
+
+function startCooking(state, stationIndex, hooks = {}) {
+  const station = state.stations[stationIndex];
+  if (!station || station.status !== 'idle') return false;
+  const food = FOODS[station.type];
+  if (!unlockedFoods(state.level || 1).includes(station.type)) {
+    hooks.onLocked?.(food, state.level || 1);
+    return false;
+  }
+  if (state.trays.every(Boolean)) {
+    hooks.onHint?.('托盘已满，先出餐吧');
+    return false;
+  }
+  station.status = 'cooking';
+  station.progress = 0;
+  hooks.onCookStart?.(station);
+  return true;
+}
+
+function updateCooking(state, dt, hooks = {}) {
+  const speedFactor = UPGRADES.speed.factors[state.upgrades.speed || 0] || 1;
+  for (const station of state.stations) {
+    if (station.status !== 'cooking') continue;
+    station.progress += dt / (FOODS[station.type].cookTime * speedFactor);
+    if (station.progress < 1) continue;
+
+    const slot = state.trays.findIndex(tray => !tray);
+    if (slot === -1) {
+      station.progress = 1;
+      station.status = 'ready';
+      continue;
+    }
+    state.trays[slot] = { food: station.type };
+    station.status = 'idle';
+    station.progress = 0;
+    hooks.onCooked?.(station, slot);
+  }
+}
+
+/** 点击托盘成品：自动出餐给点这份食物且最着急的顾客 */
+function serveFromTray(state, trayIndex, hooks = {}) {
+  const tray = state.trays[trayIndex];
+  if (!tray) {
+    hooks.onHint?.('这个托盘还是空的');
+    return false;
+  }
+  const target = state.customers
+    .filter(c => c.food === tray.food)
+    .sort((a, b) => a.patience - b.patience)[0];
+  if (!target) {
+    hooks.onNoCustomer?.(tray.food);
+    return false;
+  }
+  return deliver(state, target.id, hooks, trayIndex);
+}
+
+/** 出餐：指定托盘（拖拽）或自动匹配托盘中对应食物（点击顾客） */
+function deliver(state, customerId, hooks = {}, trayIndex = null) {
+  const customer = state.customers.find(c => c.id === customerId);
+  if (!customer) return false;
+
+  let slot = trayIndex;
+  if (slot !== null && state.trays[slot]) {
+    if (state.trays[slot].food !== customer.food) {
+      hooks.onWrongFood?.(customer);
+      return false;
+    }
+  } else {
+    slot = state.trays.findIndex(tray => tray && tray.food === customer.food);
+    if (slot === -1) {
+      hooks.onMissingFood?.(customer);
+      return false;
+    }
+  }
+
+  state.trays[slot] = null;
+  removeCustomer(state, customerId);
+  hooks.onDelivered?.(customer, slot);
+  return true;
+}
+
+BS.cookingSystem = { startCooking, updateCooking, serveFromTray, deliver };
+})();
+
+/* src/systems/drawerSystem.js */
+(function(){
+/**
+ * drawerSystem.js：抽屉餐品暂存（存入、取出、容量校验与持久保存）
+ */
+const { syncDrawer } = BS.progressSystem;
+
+function drawerUsed(state) {
+  return state.drawer.filter(Boolean).length;
+}
+
+function drawerCounts(state) {
+  const counts = {};
+  for (const food of state.drawer) {
+    if (food) counts[food] = (counts[food] || 0) + 1;
+  }
+  return counts;
+}
+
+/** 把托盘成品存入抽屉第一个空槽 */
+function storeFromTray(state, trayIndex, hooks = {}) {
+  const tray = state.trays[trayIndex];
+  if (!tray) {
+    hooks.onHint?.('这个托盘还是空的');
+    return false;
+  }
+  const slot = state.drawer.findIndex(item => !item);
+  if (slot === -1) {
+    hooks.onDrawerFull?.(tray.food);
+    return false;
+  }
+  state.drawer[slot] = tray.food;
+  state.trays[trayIndex] = null;
+  syncDrawer(state);
+  hooks.onStored?.(tray.food, slot, trayIndex);
+  return true;
+}
+
+/** 从抽屉取出一份到空托盘，取出后可继续售卖 */
+function takeFromDrawer(state, slotIndex, hooks = {}) {
+  const food = state.drawer[slotIndex];
+  if (!food) {
+    hooks.onHint?.('这个抽屉是空的');
+    return false;
+  }
+  const trayIndex = state.trays.findIndex(tray => !tray);
+  if (trayIndex === -1) {
+    hooks.onTrayFull?.(food);
+    return false;
+  }
+  state.trays[trayIndex] = { food };
+  state.drawer[slotIndex] = null;
+  syncDrawer(state);
+  hooks.onTaken?.(food, slotIndex, trayIndex);
+  return true;
+}
+
+BS.drawerSystem = { drawerUsed, drawerCounts, storeFromTray, takeFromDrawer };
+})();
+
+/* src/systems/scoreSystem.js */
+(function(){
+/**
+ * scoreSystem.js：计分、连击加成、满意度增减与胜负结算判定
+ */
+const { GAME, FOODS, LEVEL, UPGRADES } = BS.config;
+const { addXp } = BS.progressSystem;
+
+function applySuccess(state, customer, hooks = {}) {
+  const food = FOODS[customer.food];
+  state.combo += 1;
+  state.maxCombo = Math.max(state.maxCombo, state.combo);
+  const bonus = Math.min((state.combo - 1) * GAME.comboStep, GAME.comboMaxBonus);
+  const coinBonus = UPGRADES.coins.bonusPerLevel * (state.upgrades.coins || 0);
+  const coins = Math.round(food.coins * (1 + bonus)) + coinBonus;
+  state.coins += coins;
+  state.satisfaction = Math.min(GAME.maxSatisfaction, state.satisfaction + food.satisfaction);
+  state.served += 1;
+  addXp(state, LEVEL.xpPerServe, hooks);
+  return { coins, bonus, combo: state.combo };
+}
+
+function applyAngry(state) {
+  state.combo = 0;
+  state.lost += 1;
+  state.satisfaction = Math.max(0, state.satisfaction - state.penalty);
+}
+
+function evaluateOutcome(state) {
+  if (state.satisfaction <= 0) return 'GAME_OVER';
+  if (state.coins >= state.difficulty.targetCoins) return 'WIN';
+  if (state.timeLeft <= 0) return 'GAME_OVER';
+  return null;
+}
+
+BS.scoreSystem = { applySuccess, applyAngry, evaluateOutcome };
+})();
+
+/* src/ui/scenes.js */
+(function(){
+/**
+ * scenes.js：三套营业场景的内联 SVG（含隐藏彩蛋节点）
+ * 彩蛋节点统一使用 class="egg" data-action="egg" data-egg="..."；
+ * 场景 defs 中的渐变 ID 需各场景独立，避免冲突。
+ */
+
+const COMMON_DEFS = `
+  <linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cdd2d4"/><stop offset=".5" stop-color="#dfe2e3"/><stop offset="1" stop-color="#a9b0b3"/></linearGradient>
+  <linearGradient id="tableTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0c089"/><stop offset=".5" stop-color="#dfa56a"/><stop offset="1" stop-color="#b87a41"/></linearGradient>
+`;
+const STREET_TRIM = `
+  <linearGradient id="awning" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0807b"/><stop offset="1" stop-color="#d95d59"/></linearGradient>
+  <linearGradient id="pillar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2c8378"/><stop offset=".45" stop-color="#4bb5a5"/><stop offset="1" stop-color="#2b7b70"/></linearGradient>
+`;
+
+const TABLES = `
+  <g>
+    <ellipse cx="332" cy="395" rx="120" ry="16" fill="#000" opacity=".12"/>
+    <rect x="218" y="300" width="26" height="86" rx="6" fill="#a96f3e" stroke="#8a572e" stroke-width="2"/>
+    <rect x="202" y="246" width="58" height="66" rx="8" fill="#cf955c" stroke="#9d6838" stroke-width="3"/>
+    <g stroke="#ad7642" stroke-width="2.5"><path d="M212 262 H250 M212 276 H250 M212 290 H250"/></g>
+    <ellipse cx="332" cy="330" rx="146" ry="54" fill="url(#tableTop)" stroke="#9d6838" stroke-width="5"/>
+    <ellipse cx="332" cy="324" rx="132" ry="44" fill="none" stroke="#fff0cf" stroke-width="2" opacity=".55"/>
+    <rect x="322" y="330" width="20" height="72" fill="#a56d3c" stroke="#87572e" stroke-width="2"/>
+    <ellipse cx="332" cy="402" rx="46" ry="9" fill="#8f5b30"/>
+    <rect x="648" y="300" width="26" height="86" rx="6" fill="#a96f3e" stroke="#8a572e" stroke-width="2"/>
+    <rect x="632" y="246" width="58" height="66" rx="8" fill="#cf955c" stroke="#9d6838" stroke-width="3"/>
+    <g stroke="#ad7642" stroke-width="2.5"><path d="M642 262 H680 M642 276 H680 M642 290 H680"/></g>
+    <ellipse cx="762" cy="330" rx="146" ry="54" fill="url(#tableTop)" stroke="#9d6838" stroke-width="5"/>
+    <ellipse cx="762" cy="324" rx="132" ry="44" fill="none" stroke="#fff0cf" stroke-width="2" opacity=".55"/>
+    <rect x="752" y="330" width="20" height="72" fill="#a56d3c" stroke="#87572e" stroke-width="2"/>
+    <ellipse cx="762" cy="402" rx="46" ry="9" fill="#8f5b30"/>
+    <g><ellipse cx="270" cy="314" rx="10" ry="4" fill="#fff7e6" stroke="#d6bfa0" stroke-width="1.5"/><path d="M261 314 L263 325 Q270 328 277 325 L279 314 Z" fill="#fff" stroke="#d6bfa0" stroke-width="1.5"/></g>
+    <g><ellipse cx="830" cy="314" rx="10" ry="4" fill="#fff7e6" stroke="#d6bfa0" stroke-width="1.5"/><path d="M821 314 L823 325 Q830 328 837 325 L839 314 Z" fill="#fff" stroke="#d6bfa0" stroke-width="1.5"/></g>
+  </g>
+`;
+
+const AWNING = `
+  <path d="M0 48 H1080 V92 H0 Z" fill="url(#awning)" />
+  <path d="M0 92 Q45 118 90 92 Q135 118 180 92 Q225 118 270 92 Q315 118 360 92 Q405 118 450 92 Q495 118 540 92 Q585 118 630 92 Q675 118 720 92 Q765 118 810 92 Q855 118 900 92 Q945 118 990 92 Q1035 118 1080 92 Z" fill="#fff5e6" stroke="#f0d7b6" stroke-width="2"/>
+  <g stroke="#d95d59" stroke-width="3" opacity=".45"><path d="M90 92 V108 M270 92 V108 M450 92 V108 M630 92 V108 M810 92 V108 M990 92 V108"/></g>
+  <path d="M0 48 H1080" stroke="#ffb3a5" stroke-width="4" opacity=".8"/>
+`;
+
+const PILLARS = `
+  <path d="M0 0 L88 0 L152 420 L0 420 Z" fill="url(#pillar)" stroke="#246b62" stroke-width="6" />
+  <path d="M1080 0 L992 0 L928 420 L1080 420 Z" fill="url(#pillar)" stroke="#246b62" stroke-width="6" />
+  <path d="M88 0 L152 420" stroke="#9ee6d5" stroke-width="4" opacity=".5"/>
+  <path d="M992 0 L928 420" stroke="#9ee6d5" stroke-width="4" opacity=".5"/>
+`;
+
+const SCENE_SVG = {
+  street: `<svg class="scene" viewBox="0 0 1080 720" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8bd7f2"/><stop offset=".6" stop-color="#c9eff8"/><stop offset="1" stop-color="#f4fbec"/></linearGradient>
+      <radialGradient id="sunGlow" cx="50%" cy="50%"><stop offset="0" stop-color="#fff7cf" stop-opacity=".95"/><stop offset="1" stop-color="#fff7cf" stop-opacity="0"/></radialGradient>
+      <linearGradient id="busG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a5e0b8"/><stop offset="1" stop-color="#6cb98a"/></linearGradient>
+      <linearGradient id="hedgeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#92d88f"/><stop offset="1" stop-color="#4fa65d"/></linearGradient>
+      ${COMMON_DEFS}
+      ${STREET_TRIM}
+    </defs>
+    <rect width="1080" height="720" fill="url(#sky)"/>
+    <circle cx="780" cy="90" r="130" fill="url(#sunGlow)"/>
+    <g fill="#fff" opacity=".7">
+      <ellipse cx="300" cy="72" rx="48" ry="16"/><ellipse cx="332" cy="64" rx="34" ry="18"/><ellipse cx="268" cy="66" rx="28" ry="13"/>
+      <ellipse cx="710" cy="128" rx="42" ry="12"/><ellipse cx="738" cy="122" rx="28" ry="14"/>
+    </g>
+    <g>
+      <rect x="0" y="70" width="248" height="205" fill="#f8e9cb" stroke="#e4cfa5" stroke-width="3"/>
+      <rect x="0" y="70" width="248" height="18" fill="#d99a79"/>
+      <g fill="#9bd8e9" stroke="#fff" stroke-width="5"><rect x="22" y="108" width="54" height="58" rx="6"/><rect x="104" y="108" width="54" height="58" rx="6"/><rect x="186" y="108" width="42" height="58" rx="6"/></g>
+      <g stroke="#fff" stroke-width="2.5" opacity=".85"><path d="M49 108 V166 M131 108 V166 M207 108 V166"/></g>
+      <rect x="20" y="196" width="208" height="10" rx="3" fill="#e8c58f"/>
+      <rect x="832" y="50" width="248" height="225" fill="#f7e3bd" stroke="#e0c595" stroke-width="3"/>
+      <rect x="832" y="50" width="248" height="20" fill="#d99a79"/>
+      <g fill="#9bd8e9" stroke="#fff" stroke-width="5"><rect x="856" y="96" width="50" height="62" rx="6"/><rect x="936" y="96" width="50" height="62" rx="6"/><rect x="1012" y="96" width="48" height="62" rx="6"/></g>
+      <g stroke="#fff" stroke-width="2.5" opacity=".85"><path d="M881 96 V158 M961 96 V158 M1036 96 V158"/></g>
+      <rect x="856" y="188" width="204" height="10" rx="3" fill="#e8c58f"/>
+      <rect x="390" y="118" width="300" height="120" fill="#f5ebd5" opacity=".55"/>
+    </g>
+    ${AWNING}
+    <path d="M0 248 L1080 248 L1080 408 L0 408 Z" fill="url(#road)"/>
+    <path d="M0 248 L1080 248 L1080 262 L0 262 Z" fill="#f3d2af" stroke="#dfb68e" stroke-width="2"/>
+    <path d="M0 396 L1080 396 L1080 410 L0 410 Z" fill="#f3d2af" stroke="#dfb68e" stroke-width="2"/>
+    <g fill="#fff" opacity=".82">
+      <polygon points="112,266 142,266 130,388 90,388"/><polygon points="180,266 210,266 204,388 164,388"/>
+      <polygon points="248,266 278,266 278,388 238,388"/><polygon points="802,266 832,266 842,388 802,388"/>
+      <polygon points="870,266 900,266 916,388 876,388"/><polygon points="938,266 968,266 990,388 950,388"/>
+    </g>
+    <g stroke="#fff8dc" stroke-width="4" stroke-dasharray="26 22" opacity=".55"><path d="M470 330 H610"/></g>
+    <g stroke="#5a6870" stroke-width="5" fill="none" stroke-linecap="round"><path d="M124 130 V254"/><path d="M124 134 Q124 116 148 116"/><path d="M956 128 V254"/><path d="M956 132 Q956 114 932 114"/></g>
+    <circle cx="150" cy="118" r="8" fill="#fff3b8" stroke="#5a6870" stroke-width="3"/>
+    <circle cx="930" cy="116" r="8" fill="#fff3b8" stroke="#5a6870" stroke-width="3"/>
+    <!-- 彩蛋 1：早班公交 -->
+    <g class="egg" data-action="egg" data-egg="street-bus" transform="translate(150,146)">
+      <ellipse cx="92" cy="92" rx="92" ry="10" fill="#000" opacity=".14"/>
+      <rect x="0" y="0" width="184" height="80" rx="15" fill="url(#busG)" stroke="#4e9c70" stroke-width="3"/>
+      <path d="M6 58 H178 V72 Q178 80 168 80 H16 Q6 80 6 72 Z" fill="#e9756e"/>
+      <path d="M6 58 H178" stroke="#fff6e6" stroke-width="3"/>
+      <g fill="#d9f4fa" stroke="#fff" stroke-width="3"><rect x="14" y="12" width="44" height="36" rx="6"/><rect x="68" y="12" width="44" height="36" rx="6"/><rect x="122" y="12" width="50" height="36" rx="6"/></g>
+      <g fill="#fff" opacity=".45"><path d="M18 16 L28 16 L20 44 L16 44 Z M72 16 L82 16 L74 44 L70 44 Z M126 16 L136 16 L128 44 L124 44 Z"/></g>
+      <rect x="170" y="62" width="10" height="8" rx="2" fill="#fff1b0"/>
+      <circle cx="40" cy="80" r="15" fill="#3b4246" stroke="#242a2d" stroke-width="2"/><circle cx="40" cy="80" r="6" fill="#dfe4e6"/>
+      <circle cx="144" cy="80" r="15" fill="#3b4246" stroke="#242a2d" stroke-width="2"/><circle cx="144" cy="80" r="6" fill="#dfe4e6"/>
+    </g>
+    <g fill="url(#hedgeG)" stroke="#54a763" stroke-width="1.5">
+      <circle cx="585" cy="254" r="34"/><circle cx="625" cy="236" r="42"/><circle cx="665" cy="256" r="32"/>
+      <circle cx="55" cy="254" r="33"/><circle cx="100" cy="240" r="38"/>
+      <circle cx="1008" cy="254" r="34"/><circle cx="1050" cy="240" r="38"/>
+    </g>
+    <g fill="#ffd9e3" opacity=".9"><circle cx="608" cy="232" r="3"/><circle cx="645" cy="222" r="3.5"/><circle cx="82" cy="232" r="3"/><circle cx="1032" cy="232" r="3"/></g>
+    <!-- 彩蛋 3：藏在绿篱里的橘猫 -->
+    <g class="egg" data-action="egg" data-egg="street-cat" transform="translate(638,248)">
+      <ellipse cx="0" cy="22" rx="17" ry="6" fill="#3f7f49" opacity=".4"/>
+      <path d="M-12 20 Q-16 4 -6 0 Q0 -3 6 0 Q16 4 12 20 Z" fill="#f2a653" stroke="#c97c2d" stroke-width="1.5"/>
+      <circle cx="0" cy="-6" r="10" fill="#f7b966" stroke="#c97c2d" stroke-width="1.5"/>
+      <path d="M-8 -12 L-10 -20 L-2 -14 Z M8 -12 L10 -20 L2 -14 Z" fill="#f2a653" stroke="#c97c2d" stroke-width="1.2"/>
+      <circle cx="-3.5" cy="-6" r="1.4" fill="#4a3527"/><circle cx="3.5" cy="-6" r="1.4" fill="#4a3527"/>
+      <path d="M-2 -2 Q0 0 2 -2" fill="none" stroke="#8a4a3a" stroke-width="1.2"/>
+      <path d="M12 18 Q24 14 20 2" fill="none" stroke="#e09340" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <rect x="0" y="310" width="1080" height="110" fill="#f5dcb9"/>
+    <g stroke="#e3c295" stroke-width="2" opacity=".65"><path d="M0 344 H1080 M0 380 H1080 M180 310 V344 M420 310 V344 M660 310 V344 M900 310 V344 M90 344 V380 M330 344 V380 M570 344 V380 M810 344 V380"/></g>
+    ${TABLES}
+    ${PILLARS}
+    <g opacity=".9"><circle cx="42" cy="248" r="9" fill="#f6a5b5"/><circle cx="42" cy="248" r="3.5" fill="#ffe27a"/></g>
+    <!-- 彩蛋 2：隐藏菜单二维码牌 -->
+    <g class="egg" data-action="egg" data-egg="street-qr">
+      <rect x="1018" y="220" width="44" height="44" rx="5" fill="#fffdf4" stroke="#e0d6bd" stroke-width="3" transform="rotate(-8 1040 242)"/>
+      <g fill="#4a4038" transform="rotate(-8 1040 242)"><rect x="1025" y="227" width="10" height="10"/><rect x="1037" y="227" width="10" height="10"/><rect x="1025" y="239" width="10" height="10"/><rect x="1037" y="239" width="6" height="6"/><rect x="1045" y="247" width="6" height="6"/></g>
+    </g>
+  </svg>`,
+
+  campus: `<svg class="scene" viewBox="0 0 1080 720" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9a0"/><stop offset=".55" stop-color="#ffeec8"/><stop offset="1" stop-color="#fff9e8"/></linearGradient>
+      <radialGradient id="sunGlow" cx="50%" cy="50%"><stop offset="0" stop-color="#fff4c2" stop-opacity=".95"/><stop offset="1" stop-color="#fff4c2" stop-opacity="0"/></radialGradient>
+      <linearGradient id="brick" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e69a75"/><stop offset="1" stop-color="#c97453"/></linearGradient>
+      <linearGradient id="hedgeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ed08a"/><stop offset="1" stop-color="#4b9d5b"/></linearGradient>
+      ${COMMON_DEFS}
+      <linearGradient id="awning" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6b34e"/><stop offset="1" stop-color="#d98828"/></linearGradient>
+      <linearGradient id="pillar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f7f6c"/><stop offset=".45" stop-color="#4cb39b"/><stop offset="1" stop-color="#286e5f"/></linearGradient>
+    </defs>
+    <rect width="1080" height="720" fill="url(#sky)"/>
+    <circle cx="820" cy="120" r="140" fill="url(#sunGlow)"/>
+    <circle cx="820" cy="120" r="40" fill="#fff3be"/>
+    <g fill="#fff" opacity=".65"><ellipse cx="280" cy="70" rx="46" ry="14"/><ellipse cx="310" cy="64" rx="30" ry="16"/><ellipse cx="610" cy="145" rx="38" ry="12"/></g>
+    <!-- 教学楼 -->
+    <rect x="170" y="96" width="740" height="170" rx="6" fill="url(#brick)" stroke="#a85e42" stroke-width="3"/>
+    <rect x="160" y="82" width="760" height="22" rx="4" fill="#b85c3f"/>
+    <rect x="462" y="60" width="156" height="42" rx="6" fill="#f7ead2" stroke="#c97453" stroke-width="3"/>
+    <text x="540" y="89" text-anchor="middle" font-size="22" font-weight="bold" fill="#b85c3f">晨光小学</text>
+    <g fill="#c8edf6" stroke="#fff7e6" stroke-width="4">
+      <rect x="200" y="124" width="70" height="58" rx="5"/><rect x="300" y="124" width="70" height="58" rx="5"/>
+      <rect x="710" y="124" width="70" height="58" rx="5"/><rect x="810" y="124" width="70" height="58" rx="5"/>
+    </g>
+    <g stroke="#fff7e6" stroke-width="2" opacity=".8"><path d="M235 124 V182 M335 124 V182 M745 124 V182 M845 124 V182"/></g>
+    <!-- 校门拱门与彩蛋铜铃 -->
+    <rect x="430" y="176" width="220" height="92" rx="10" fill="#f6e3c2" stroke="#b56546" stroke-width="4"/>
+    <path d="M450 268 V212 Q540 168 630 212 V268 Z" fill="#dcedf0" stroke="#b56546" stroke-width="4"/>
+    <rect x="520" y="208" width="40" height="60" rx="4" fill="#f7ead2" stroke="#b56546" stroke-width="2"/>
+    <g class="egg" data-action="egg" data-egg="campus-bell">
+      <rect x="516" y="184" width="48" height="44" fill="transparent"/>
+      <path d="M540 190 V198" stroke="#8a5b2a" stroke-width="3"/>
+      <path d="M530 212 Q532 198 540 198 Q548 198 550 212 Z" fill="#f2c34a" stroke="#b2801d" stroke-width="2"/>
+      <circle cx="540" cy="215" r="3" fill="#a87416"/>
+    </g>
+    ${AWNING}
+    <path d="M0 248 L1080 248 L1080 408 L0 408 Z" fill="url(#road)"/>
+    <path d="M0 248 L1080 248 L1080 262 L0 262 Z" fill="#f0cfa8" stroke="#d9b489" stroke-width="2"/>
+    <path d="M0 396 L1080 396 L1080 410 L0 410 Z" fill="#f0cfa8" stroke="#d9b489" stroke-width="2"/>
+    <g fill="#fff" opacity=".75"><path d="M80 300 H150 M170 300 H240 M840 300 H910 M930 300 H1000" stroke="#fff" stroke-width="8"/></g>
+    <!-- 梧桐树 -->
+    <g>
+      <rect x="105" y="228" width="18" height="90" rx="5" fill="#8c5b38"/>
+      <circle cx="114" cy="206" r="48" fill="url(#hedgeG)" stroke="#4b9d5b" stroke-width="2"/>
+      <circle cx="86" cy="224" r="34" fill="#7cc67e"/><circle cx="146" cy="222" r="32" fill="#8fd68c"/>
+      <rect x="956" y="228" width="18" height="90" rx="5" fill="#8c5b38"/>
+      <circle cx="965" cy="206" r="48" fill="url(#hedgeG)" stroke="#4b9d5b" stroke-width="2"/>
+      <circle cx="936" cy="224" r="34" fill="#7cc67e"/><circle cx="994" cy="222" r="32" fill="#8fd68c"/>
+    </g>
+    <!-- 彩蛋 2：自行车与车铃 -->
+    <g class="egg" data-action="egg" data-egg="campus-bike" transform="translate(760,282)">
+      <circle cx="0" cy="26" r="22" fill="none" stroke="#4a555c" stroke-width="4"/>
+      <circle cx="88" cy="26" r="22" fill="none" stroke="#4a555c" stroke-width="4"/>
+      <path d="M0 26 L34 26 L54 0 L88 26 M34 26 L22 -4 H48 M54 0 L50 -10" fill="none" stroke="#e26b5b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M16 -8 H30" stroke="#4a555c" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="44" cy="-10" r="4.5" fill="#ffd24a" stroke="#b5841a" stroke-width="1.5"/>
+    </g>
+    <!-- 彩蛋 3：公告栏黑板 -->
+    <g class="egg" data-action="egg" data-egg="campus-board" transform="translate(195,232)">
+      <rect x="0" y="0" width="70" height="56" rx="4" fill="#c98f55" stroke="#9d6838" stroke-width="3"/>
+      <rect x="6" y="6" width="58" height="44" rx="2" fill="#2f4b42"/>
+      <g stroke="#f6e9c8" stroke-width="2" stroke-linecap="round"><path d="M14 18 H56 M14 28 H46 M14 38 H52"/></g>
+      <path d="M14 8 V-14 M56 8 V-14" stroke="#9d6838" stroke-width="4"/>
+    </g>
+    <rect x="0" y="310" width="1080" height="110" fill="#f3dcba"/>
+    <g stroke="#e0c194" stroke-width="2" opacity=".6"><path d="M0 344 H1080 M0 380 H1080 M180 310 V344 M420 310 V344 M660 310 V344 M900 310 V344"/></g>
+    ${TABLES}
+    ${PILLARS}
+    <g opacity=".9"><circle cx="42" cy="248" r="9" fill="#8fd68c"/><circle cx="42" cy="248" r="3.5" fill="#fff0a8"/></g>
+  </svg>`,
+
+  night: `<svg class="scene" viewBox="0 0 1080 720" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e2a58"/><stop offset=".55" stop-color="#3d437e"/><stop offset="1" stop-color="#7a5487"/></linearGradient>
+      <radialGradient id="moonGlow" cx="50%" cy="50%"><stop offset="0" stop-color="#fff4c4" stop-opacity=".55"/><stop offset="1" stop-color="#fff4c4" stop-opacity="0"/></radialGradient>
+      <linearGradient id="brick" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b4670"/><stop offset="1" stop-color="#343056"/></linearGradient>
+      <linearGradient id="hedgeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f7c69"/><stop offset="1" stop-color="#265447"/></linearGradient>
+      <linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c4256"/><stop offset=".5" stop-color="#4b5268"/><stop offset="1" stop-color="#2c3142"/></linearGradient>
+      <linearGradient id="tableTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e5ab6a"/><stop offset="1" stop-color="#a86c37"/></linearGradient>
+      <linearGradient id="awning" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9534f"/><stop offset="1" stop-color="#a63439"/></linearGradient>
+      <linearGradient id="pillar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#19514c"/><stop offset=".45" stop-color="#2b7b70"/><stop offset="1" stop-color="#14413d"/></linearGradient>
+    </defs>
+    <rect width="1080" height="720" fill="url(#sky)"/>
+    <g fill="#fff7d6" opacity=".85"><circle cx="180" cy="72" r="2"/><circle cx="340" cy="112" r="1.6"/><circle cx="470" cy="64" r="2.2"/><circle cx="620" cy="130" r="1.8"/><circle cx="920" cy="70" r="2"/><circle cx="990" cy="138" r="1.5"/></g>
+    <!-- 彩蛋 2：许愿月亮 -->
+    <g class="egg" data-action="egg" data-egg="night-moon">
+      <circle cx="840" cy="118" r="105" fill="url(#moonGlow)"/>
+      <circle cx="840" cy="118" r="38" fill="#fff2bd" stroke="#ffe48a" stroke-width="2"/>
+      <circle cx="854" cy="108" r="7" fill="#f1dc9c" opacity=".6"/>
+      <circle cx="826" cy="132" r="5" fill="#f1dc9c" opacity=".6"/>
+    </g>
+    <!-- 夜市建筑与暖窗 -->
+    <rect x="0" y="70" width="250" height="205" fill="url(#brick)" stroke="#262245" stroke-width="3"/>
+    <rect x="830" y="54" width="250" height="221" fill="url(#brick)" stroke="#262245" stroke-width="3"/>
+    <g fill="#ffd98a" opacity=".9"><rect x="24" y="116" width="48" height="52" rx="5"/><rect x="104" y="116" width="48" height="52" rx="5"/><rect x="180" y="116" width="42" height="52" rx="5"/><rect x="860" y="104" width="46" height="54" rx="5"/><rect x="938" y="104" width="46" height="54" rx="5"/><rect x="1012" y="104" width="44" height="54" rx="5"/></g>
+    <!-- 彩蛋 3：霓虹招牌 -->
+    <g class="egg" data-action="egg" data-egg="night-sign">
+      <rect x="392" y="118" width="296" height="84" rx="10" fill="#2b2348" stroke="#ff8ac4" stroke-width="5"/>
+      <rect x="400" y="126" width="280" height="68" rx="6" fill="none" stroke="#6be3ff" stroke-width="2"/>
+      <text x="540" y="172" text-anchor="middle" font-size="38" font-weight="bold" fill="#ffd76a">深夜早餐</text>
+    </g>
+    ${AWNING}
+    <!-- 彩蛋 1：红灯笼串 -->
+    <g class="egg" data-action="egg" data-egg="night-lantern">
+      <path d="M0 112 Q270 150 540 112 Q810 150 1080 112" fill="none" stroke="#5b3d35" stroke-width="3"/>
+      <g fill="#ee5b4c" stroke="#ffcf8a" stroke-width="2">
+        <ellipse cx="210" cy="140" rx="17" ry="21"/><ellipse cx="360" cy="146" rx="17" ry="21"/>
+        <ellipse cx="720" cy="146" rx="17" ry="21"/><ellipse cx="870" cy="140" rx="17" ry="21"/>
+      </g>
+      <g stroke="#ffcf8a" stroke-width="2"><path d="M210 161 V174 M360 167 V180 M720 167 V180 M870 161 V174"/></g>
+      <g fill="#ffd98a"><rect x="203" y="116" width="14" height="4"/><rect x="353" y="122" width="14" height="4"/><rect x="713" y="122" width="14" height="4"/><rect x="863" y="116" width="14" height="4"/></g>
+    </g>
+    <path d="M0 248 L1080 248 L1080 408 L0 408 Z" fill="url(#road)"/>
+    <path d="M0 248 L1080 248 L1080 262 L0 262 Z" fill="#8a6a5c"/>
+    <path d="M0 396 L1080 396 L1080 410 L0 410 Z" fill="#8a6a5c"/>
+    <g fill="#ffd98a" opacity=".45"><ellipse cx="124" cy="330" rx="54" ry="24"/><ellipse cx="956" cy="330" rx="54" ry="24"/></g>
+    <g stroke="#5a6870" stroke-width="5" fill="none" stroke-linecap="round"><path d="M124 130 V254"/><path d="M124 134 Q124 116 148 116"/><path d="M956 128 V254"/><path d="M956 132 Q956 114 932 114"/></g>
+    <circle cx="150" cy="118" r="9" fill="#ffe39a"/><circle cx="930" cy="116" r="9" fill="#ffe39a"/>
+    <g fill="url(#hedgeG)" stroke="#265447" stroke-width="1.5">
+      <circle cx="585" cy="254" r="34"/><circle cx="625" cy="236" r="42"/><circle cx="665" cy="256" r="32"/>
+      <circle cx="55" cy="254" r="33"/><circle cx="100" cy="240" r="38"/>
+      <circle cx="1008" cy="254" r="34"/><circle cx="1050" cy="240" r="38"/>
+    </g>
+    <rect x="0" y="310" width="1080" height="110" fill="#d8b894"/>
+    <g stroke="#b8946d" stroke-width="2" opacity=".6"><path d="M0 344 H1080 M0 380 H1080 M180 310 V344 M420 310 V344 M660 310 V344 M900 310 V344"/></g>
+    ${TABLES}
+    ${PILLARS}
+    <g opacity=".9"><circle cx="42" cy="248" r="9" fill="#ff8f6b"/><circle cx="42" cy="248" r="3.5" fill="#ffe27a"/></g>
+  </svg>`,
+};
+BS.scenes = { SCENE_SVG };
+})();
+
+/* src/ui/renderer.js */
+(function(){
+/**
+ * renderer.js：根据 state 渲染顾客、订单气泡、耐心条、设备、托盘与 HUD
+ */
+const { GAME, SCENES, FOODS, LEVEL, UPGRADES, UPGRADE_KEYS, xpForLevel } = BS.config;
+const { getUrgentRatio } = BS.customerSystem;
+const { getScene, foundEggCount } = BS.sceneSystem;
+const { drawerUsed, drawerCounts } = BS.drawerSystem;
+const { unlockedFoods } = BS.progressSystem;
+const { SCENE_SVG } = BS.scenes;
+const { qs, create } = BS.dom;
+
+const el = {
+  scene: qs('#scene'),
+  hudEggs: qs('#hud-eggs'),
+  eggProgress: {
+    street: qs('#egg-progress-street'),
+    campus: qs('#egg-progress-campus'),
+    night: qs('#egg-progress-night'),
+  },
+  coins: qs('#hud-coins'),
+  satisfactionFill: qs('#hud-satisfaction-fill'),
+  satisfactionText: qs('#hud-satisfaction-text'),
+  goal: qs('#hud-goal'),
+  time: qs('#hud-time'),
+  customerCount: qs('#hud-customer-count'),
+  customerZone: qs('#customer-zone'),
+  hudLevel: qs('#hud-level'),
+  hudWallet: qs('#hud-wallet'),
+  drawerUsed: qs('#drawer-used'),
+  drawerSummary: qs('#drawer-summary'),
+  drawerSlots: Array.from(document.querySelectorAll('.drawer-slot')),
+  board: qs('#tray-board'),
+  menuProfile: qs('#menu-profile'),
+  menuFoodList: qs('#menu-food-list'),
+  shopProfile: qs('#shop-profile'),
+  shopWallet: qs('#shop-wallet'),
+  upgradeGrid: qs('#upgrade-grid'),
+  shopFoodList: qs('#shop-food-list'),
+  shopDrawer: qs('#shop-drawer'),
+  resultTitle: qs('#result-title'),
+  resultReason: qs('#result-reason'),
+  resultStats: qs('#result-stats'),
+  screens: {
+    MENU: qs('#screen-menu'),
+    SHOP: qs('#screen-shop'),
+    PAUSED: qs('#screen-pause'),
+    GAME_OVER: qs('#screen-result'),
+    WIN: qs('#screen-result'),
+  },
+};
+
+// 按 data-station 建立索引：DOM 顺序与 config.js 的 STATIONS 顺序不一致，
+// 必须以 data-station 为准，否则豆浆机的制作动画会画到肠粉蒸炉上
+const stationEls = Array.from(document.querySelectorAll('.station'))
+  .sort((a, b) => Number(a.dataset.station) - Number(b.dataset.station));
+let trayEls = [];
+const customerNodes = new Map();
+let lastPhase = null;
+let lastScene = null;
+let lastMenuSig = '';
+let lastShopSig = '';
+let lastDrawerSig = '';
+
+const FOOD_SVG = {
+  baozi: `<svg viewBox="0 0 72 72" width="100%" height="100%" aria-hidden="true">
+    <defs>
+      <linearGradient id="bunG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffdf7"/><stop offset="1" stop-color="#f0dec0"/></linearGradient>
+      <linearGradient id="plateG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e7c48c"/><stop offset="1" stop-color="#bd8549"/></linearGradient>
+    </defs>
+    <ellipse cx="36" cy="59" rx="29" ry="8" fill="url(#plateG)" stroke="#9e6b36" stroke-width="1.8"/>
+    <ellipse cx="36" cy="56" rx="25" ry="5.5" fill="#f6e2bd" stroke="#cfa068" stroke-width="1.2"/>
+    <g transform="translate(-11,0)">
+      <path d="M20 50 Q19 34 33 32 Q47 34 46 50 Z" fill="url(#bunG)" stroke="#d9bd94" stroke-width="1.5"/>
+      <path d="M27 33 Q33 25 39 33" fill="none" stroke="#d9bd94" stroke-width="1.5"/>
+      <circle cx="33" cy="30" r="2" fill="#e5cb9f"/>
+    </g>
+    <g transform="translate(11,0)">
+      <path d="M20 50 Q19 34 33 32 Q47 34 46 50 Z" fill="url(#bunG)" stroke="#d9bd94" stroke-width="1.5"/>
+      <path d="M27 33 Q33 25 39 33" fill="none" stroke="#d9bd94" stroke-width="1.5"/>
+      <circle cx="33" cy="30" r="2" fill="#e5cb9f"/>
+    </g>
+    <path d="M21 48 Q20 26 36 23 Q52 26 51 48 Z" fill="url(#bunG)" stroke="#d6b88d" stroke-width="1.8"/>
+    <path d="M28 25 Q36 15 44 25" fill="none" stroke="#d6b88d" stroke-width="1.6"/>
+    <path d="M32 26 L36 20 L40 26" fill="none" stroke="#d6b88d" stroke-width="1.3"/>
+    <circle cx="36" cy="19" r="2.3" fill="#e6cca1"/>
+    <ellipse cx="29" cy="35" rx="4" ry="7" fill="#fff" opacity=".55" transform="rotate(-12 29 35)"/>
+    <path d="M29 14 Q26 10 29 6 M40 14 Q43 10 40 6" fill="none" stroke="#fff" stroke-width="1.8" opacity=".7" stroke-linecap="round"/>
+  </svg>`,
+  soy: `<svg viewBox="0 0 72 72" width="100%" height="100%" aria-hidden="true">
+    <defs>
+      <linearGradient id="cupG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#f4f6f5"/><stop offset="1" stop-color="#dbe2e0"/></linearGradient>
+      <linearGradient id="cupRed" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f26d63"/><stop offset=".5" stop-color="#e54c44"/><stop offset="1" stop-color="#c93730"/></linearGradient>
+    </defs>
+    <rect x="38" y="5" width="4.5" height="23" rx="2" fill="#ffd54a" stroke="#e0ad24" stroke-width="1" transform="rotate(12 40 17)"/>
+    <path d="M17 24 H55 L50 62 Q36 66 22 62 Z" fill="url(#cupG)" stroke="#d7dbd8" stroke-width="1.5"/>
+    <path d="M19 38 H53 L50 62 Q36 66 22 62 Z" fill="url(#cupRed)"/>
+    <path d="M22 42 H50" stroke="#fff5d6" stroke-width="1.4" opacity=".8"/>
+    <ellipse cx="36" cy="24" rx="19" ry="4.5" fill="#fff9e6" stroke="#e2d6bd" stroke-width="1.4"/>
+    <ellipse cx="36" cy="24" rx="14" ry="2.6" fill="#f8e3a8"/>
+    <circle cx="36" cy="50" r="6" fill="#fff5d6" opacity=".95"/>
+    <path d="M33 50 L40 50 M36 47 L36 53" stroke="#e54c44" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M23 28 L26 56" stroke="#fff" stroke-width="2.5" opacity=".45" stroke-linecap="round"/>
+    <ellipse cx="36" cy="64" rx="16" ry="2.5" fill="#000" opacity=".12"/>
+  </svg>`,
+  changfen: `<svg viewBox="0 0 72 72" width="100%" height="100%" aria-hidden="true">
+    <defs>
+      <linearGradient id="cfPlate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#e6d8c2"/></linearGradient>
+      <linearGradient id="cfRoll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffef9"/><stop offset="1" stop-color="#f0e4ce"/></linearGradient>
+    </defs>
+    <ellipse cx="36" cy="54" rx="30" ry="10" fill="url(#cfPlate)" stroke="#cbb492" stroke-width="1.6"/>
+    <ellipse cx="36" cy="52" rx="24" ry="7" fill="#f7ecd6" stroke="#e0c8a4" stroke-width="1.2"/>
+    <g stroke="#d9c29d" stroke-width="1.3">
+      <rect x="15" y="35" width="14" height="16" rx="6" fill="url(#cfRoll)"/>
+      <rect x="29" y="32" width="14" height="19" rx="6" fill="url(#cfRoll)"/>
+      <rect x="43" y="35" width="14" height="16" rx="6" fill="url(#cfRoll)"/>
+    </g>
+    <g fill="#d98842"><ellipse cx="22" cy="40" rx="3.5" ry="1.8"/><ellipse cx="36" cy="37" rx="3.5" ry="1.8"/><ellipse cx="50" cy="40" rx="3.5" ry="1.8"/></g>
+    <g fill="#58b866"><circle cx="26" cy="45" r="1.8"/><circle cx="41" cy="43" r="1.8"/><circle cx="53" cy="45" r="1.8"/></g>
+    <path d="M20 18 Q23 12 20 8 M36 16 Q39 10 36 6 M52 18 Q55 12 52 8" fill="none" stroke="#fff" stroke-width="2" opacity=".75" stroke-linecap="round"/>
+  </svg>`,
+  tangmian: `<svg viewBox="0 0 72 72" width="100%" height="100%" aria-hidden="true">
+    <defs>
+      <radialGradient id="tmBroth" cx="45%" cy="40%"><stop offset="0" stop-color="#f8c566"/><stop offset="1" stop-color="#d47a2c"/></radialGradient>
+      <linearGradient id="tmBowl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#f2f4f3"/><stop offset="1" stop-color="#d5dedd"/></linearGradient>
+    </defs>
+    <path d="M47 10 L60 34 M51 9 L64 33" stroke="#b97a3f" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M10 34 H62 Q60 60 36 62 Q12 60 10 34 Z" fill="url(#tmBowl)" stroke="#c3cfce" stroke-width="1.6"/>
+    <ellipse cx="36" cy="34" rx="26" ry="7" fill="url(#tmBroth)" stroke="#c8924a" stroke-width="1.4"/>
+    <g fill="none" stroke="#fff1c8" stroke-width="1.6" stroke-linecap="round">
+      <path d="M20 33 Q26 28 32 33 Q38 38 44 33 Q50 29 54 33"/>
+      <path d="M18 36 Q24 32 30 36 Q36 40 42 36 Q48 32 54 36"/>
+    </g>
+    <ellipse cx="26" cy="31" rx="5" ry="3" fill="#fff9e8" stroke="#e8d5b0" stroke-width="1"/>
+    <circle cx="26" cy="31" r="1.8" fill="#f2a63b"/>
+    <path d="M44 30 Q48 26 52 30" fill="none" stroke="#58b866" stroke-width="2.4" stroke-linecap="round"/>
+    <ellipse cx="36" cy="63" rx="16" ry="2.5" fill="#000" opacity=".12"/>
+  </svg>`,
+};
+
+function foodIcon(food) {
+  return FOOD_SVG[food] || '';
+}
+
+/** 4 款卡通顾客半身像：鸭舌帽、蓝发带、双丸子头、短发；含焦急表情 */
+function avatarMarkup(variant, urgent) {
+  const styles = [
+    { hair: '#3e2b23', hairHi: '#604438', shirt: '#39a97c', shirtDark: '#268666', hat: 'cap', skin: '#f9d4b0' },
+    { hair: '#432a20', hairHi: '#6b4534', shirt: '#4987dc', shirtDark: '#2f68b8', hat: 'band', skin: '#f8d1ad' },
+    { hair: '#332521', hairHi: '#53403a', shirt: '#f09aa5', shirtDark: '#d67886', hat: 'buns', skin: '#fbd8b8' },
+    { hair: '#583923', hairHi: '#7d5638', shirt: '#eba33d', shirtDark: '#cc8224', hat: 'bob', skin: '#f6cba4' },
+  ];
+  const s = styles[variant % styles.length];
+  const brows = urgent
+    ? '<path d="M21 29 L28 32 M43 32 L36 29" stroke="#5a3b2e" stroke-width="2" stroke-linecap="round"/>'
+    : '<path d="M21 28 Q25 26 29 28 M35 28 Q39 26 43 28" stroke="#5a3b2e" stroke-width="1.6" fill="none" stroke-linecap="round"/>';
+  const mouth = urgent
+    ? '<ellipse cx="32" cy="43" rx="4" ry="3.2" fill="#9c4b42"/><path d="M29 43 Q32 41 35 43" stroke="#fff" stroke-width="1" fill="none"/>'
+    : '<path d="M27 40 Q32 45 37 40" fill="none" stroke="#9b4d3f" stroke-width="2" stroke-linecap="round"/>';
+  const hat = s.hat === 'cap'
+    ? `<path d="M15 21 Q17 6 32 5 Q47 6 49 21 Z" fill="#2f70c8" stroke="#2457a0" stroke-width="1.4"/>
+       <path d="M13 20 H49 Q54 20 54 24 H31 Z" fill="#235aa8"/>
+       <circle cx="32" cy="6" r="2.5" fill="#f5c84c"/>
+       <path d="M21 13 Q30 9 38 12" stroke="#6ba5ee" stroke-width="2" fill="none" opacity=".7" stroke-linecap="round"/>`
+    : s.hat === 'band'
+      ? `<path d="M17 20 Q32 9 47 20" fill="none" stroke="#3d82de" stroke-width="5.5" stroke-linecap="round"/>
+         <circle cx="47" cy="19" r="4" fill="#2c6dc4"/>
+         <circle cx="32" cy="12" r="3" fill="#fff9e6"/>
+         <path d="M22 15 Q32 11 42 15" fill="none" stroke="#8cc4ff" stroke-width="1.3" opacity=".8"/>`
+      : s.hat === 'buns'
+        ? `<circle cx="15" cy="16" r="7.5" fill="${s.hair}" stroke="${s.hairHi}" stroke-width="1.2"/>
+           <circle cx="49" cy="16" r="7.5" fill="${s.hair}" stroke="${s.hairHi}" stroke-width="1.2"/>
+           <circle cx="13" cy="14" r="2.5" fill="#f6b9c4"/><circle cx="51" cy="14" r="2.5" fill="#f6b9c4"/>
+           <path d="M18 21 Q32 10 46 21" fill="none" stroke="${s.hairHi}" stroke-width="2.2"/>`
+        : `<path d="M12 42 Q10 14 32 13 Q54 14 52 42 Q49 30 45 26 Q32 20 19 26 Q15 30 12 42 Z" fill="${s.hair}"/>
+           <rect x="43" y="24" width="6" height="9" rx="2" fill="#ffd35c" transform="rotate(18 46 28)"/>`;
+  const sweat = urgent
+    ? '<path d="M51 31 Q54 36 51 38 Q48 36 51 31 Z" fill="#8cd7ff" stroke="#fff" stroke-width=".7"/>'
+    : '';
+  return `<svg viewBox="0 0 64 88" width="100%" height="100%" aria-hidden="true">
+    <defs>
+      <linearGradient id="shirt${variant}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.shirt}"/><stop offset="1" stop-color="${s.shirtDark}"/></linearGradient>
+      <radialGradient id="face${variant}" cx="40%" cy="35%"><stop offset="0" stop-color="${s.skin}"/><stop offset="1" stop-color="#eab38c"/></radialGradient>
+    </defs>
+    <path d="M6 88 Q8 60 32 60 Q56 60 58 88 Z" fill="url(#shirt${variant})" stroke="${s.shirtDark}" stroke-width="1.2"/>
+    <path d="M24 61 L32 70 L40 61" fill="#fffdf5" opacity=".9"/>
+    <path d="M28 52 H36 V63 Q32 67 28 63 Z" fill="#ebb58e"/>
+    <ellipse cx="32" cy="36" rx="20" ry="21" fill="url(#face${variant})" stroke="#dfaa82" stroke-width="1"/>
+    <ellipse cx="12" cy="38" rx="3" ry="4.5" fill="${s.skin}"/><ellipse cx="52" cy="38" rx="3" ry="4.5" fill="${s.skin}"/>
+    <path d="M12 34 Q11 13 32 13 Q53 13 52 34 Q46 23 32 23 Q18 23 12 34 Z" fill="${s.hair}"/>
+    <path d="M18 20 Q28 15 38 17" fill="none" stroke="${s.hairHi}" stroke-width="2" opacity=".75" stroke-linecap="round"/>
+    ${hat}
+    ${brows}
+    <ellipse cx="25" cy="35" rx="2.6" ry="3" fill="#3b2a22"/><ellipse cx="39" cy="35" rx="2.6" ry="3" fill="#3b2a22"/>
+    <circle cx="24" cy="34" r="1" fill="#fff"/><circle cx="38" cy="34" r="1" fill="#fff"/>
+    <ellipse cx="18.5" cy="41" rx="4" ry="2.5" fill="#f29c95" opacity=".45"/><ellipse cx="45.5" cy="41" rx="4" ry="2.5" fill="#f29c95" opacity=".45"/>
+    ${mouth}${sweat}
+  </svg>`;
+}
+
+function createCustomerNode(customer) {
+  const node = create('div', 'customer');
+  node.dataset.action = 'customer';
+  node.dataset.customerId = String(customer.id);
+
+  const avatar = create('div', 'avatar');
+  avatar.innerHTML = avatarMarkup(customer.avatar, false);
+
+  const bubble = create('div', 'order-bubble');
+  const track = create('div', 'patience-track');
+  const fill = create('div', 'patience-fill');
+  track.appendChild(fill);
+  const icon = create('div', 'order-icon');
+  icon.innerHTML = foodIcon(customer.food);
+  bubble.append(track, icon);
+  node.append(avatar, bubble);
+  el.customerZone.appendChild(node);
+
+  return { node, avatar, fill, food: customer.food };
+}
+
+function renderCustomers(state) {
+  const active = new Set(state.customers.map(c => c.id));
+  for (const [id, entry] of customerNodes) {
+    if (!active.has(id)) {
+      entry.node.remove();
+      customerNodes.delete(id);
+    }
+  }
+
+  const count = state.customers.length;
+  const slots = count <= 1 ? [1] : count === 2 ? [0, 2] : [0, 1, 2];
+
+  state.customers.forEach((customer, index) => {
+    let entry = customerNodes.get(customer.id);
+    if (!entry) {
+      entry = createCustomerNode(customer);
+      customerNodes.set(customer.id, entry);
+    }
+    const ratio = Math.max(0, customer.patience / customer.maxPatience);
+    const urgent = ratio < getUrgentRatio();
+    entry.node.style.setProperty('--slot', String(slots[index]));
+    entry.node.classList.toggle('is-urgent', urgent);
+    entry.node.classList.toggle('is-angry', urgent);
+    entry.fill.style.height = `${ratio * 100}%`;
+    if (urgent && !entry.urgent) {
+      entry.avatar.innerHTML = avatarMarkup(customer.avatar, true);
+    } else if (!urgent && entry.urgent) {
+      entry.avatar.innerHTML = avatarMarkup(customer.avatar, false);
+    }
+    entry.urgent = urgent;
+  });
+}
+
+function renderStations(state) {
+  const unlocked = unlockedFoods(state.level || 1);
+  state.stations.forEach((station, i) => {
+    const node = stationEls[i];
+    if (!node) return;
+    const locked = !unlocked.includes(station.type);
+    node.classList.toggle('is-locked', locked);
+    const lock = qs('.station-lock', node);
+    if (lock) lock.textContent = `🔒 Lv.${FOODS[station.type].unlockLevel}`;
+    node.classList.toggle('is-cooking', station.status === 'cooking');
+    node.classList.toggle('is-ready', station.status === 'ready');
+    const fill = qs('.station-progress-fill', node);
+    if (fill) fill.style.width = `${Math.min(1, station.progress) * 100}%`;
+  });
+}
+
+/**
+ * 托盘排布：案板内区约 31.6×14.6cqw（扣除 padding/border），间隙 0.6cqw。
+ * 按托盘数量决定每行列数，行高均分；托盘尺寸由 JS 算出后写入 CSS 变量，
+ * 保证托盘变多时既不撑破案板、也不压到顾客区，最后一行自动居中。
+ */
+const TRAY_BOARD = { w: 31.6, h: 14.6, gap: 0.6 };
+
+function trayLayout(total) {
+  if (total <= 0) return { cols: 1, rows: 1, w: TRAY_BOARD.w, h: TRAY_BOARD.h };
+  let cols, rows;
+  if (total <= 2) { cols = total; rows = 1; }
+  else if (total === 3) { cols = 3; rows = 1; }
+  else if (total === 4) { cols = 2; rows = 2; }
+  else if (total <= 6) { cols = 3; rows = 2; }
+  else { cols = 4; rows = 2; }
+
+  const w = (TRAY_BOARD.w - (cols - 1) * TRAY_BOARD.gap) / cols;
+  const h = (TRAY_BOARD.h - (rows - 1) * TRAY_BOARD.gap) / rows;
+  return { cols, rows, w, h };
+}
+
+/** 动态托盘：数量随「餐盘数量」升级增加 */
+function renderTrays(state) {
+  while (trayEls.length > state.trays.length) trayEls.pop().remove();
+  while (trayEls.length < state.trays.length) {
+    const i = trayEls.length;
+    const node = create('div', 'tray');
+    node.dataset.action = 'tray';
+    node.dataset.tray = String(i);
+    node.setAttribute('role', 'button');
+    node.setAttribute('aria-label', `托盘 ${i + 1}`);
+    const icon = create('span', 'tray-food');
+    const store = create('span', 'tray-store');
+    store.dataset.action = 'store';
+    store.dataset.tray = String(i);
+    store.textContent = '🗄️ 存入';
+    node.append(icon, store);
+    el.board.appendChild(node);
+    trayEls.push(node);
+  }
+  // 案板按托盘数量排布，托盘尺寸写入 CSS 变量保证不溢出案板
+  const total = state.trays.length;
+  const { cols, rows, w, h } = trayLayout(total);
+  el.board.style.setProperty('--tray-cols', String(cols));
+  el.board.style.setProperty('--tray-rows', String(rows));
+  el.board.style.setProperty('--tray-w', `${w.toFixed(2)}cqw`);
+  el.board.style.setProperty('--tray-h', `${h.toFixed(2)}cqw`);
+  state.trays.forEach((tray, i) => {
+    const node = trayEls[i];
+    const food = tray ? tray.food : '';
+    if (node.dataset.food !== food) {
+      node.dataset.food = food;
+      qs('.tray-food', node).innerHTML = food ? foodIcon(food) : '';
+    }
+  });
+}
+
+function renderDrawer(state) {
+  const used = drawerUsed(state);
+  const counts = drawerCounts(state);
+  const sig = JSON.stringify(state.drawer);
+  if (sig === lastDrawerSig) return;
+  lastDrawerSig = sig;
+
+  el.drawerUsed.textContent = `${used}/${state.drawer.length}`;
+  const chips = Object.keys(counts).map(key => `<span class="drawer-chip">${FOODS[key].icon}×${counts[key]}</span>`);
+  el.drawerSummary.innerHTML = chips.length ? chips.join('') : '暂无暂存';
+  el.drawerSlots.forEach((slot, i) => {
+    const food = state.drawer[i];
+    slot.classList.toggle('is-filled', !!food);
+    slot.innerHTML = food
+      ? `<span class="drawer-slot-icon">${foodIcon(food)}</span><span class="drawer-slot-label">${FOODS[food].name}</span>`
+      : '<span class="drawer-slot-empty">空</span>';
+  });
+  if (el.shopDrawer) {
+    el.shopDrawer.innerHTML = `<span>已占用 <b>${used}/${state.drawer.length}</b></span>` +
+      (chips.length ? chips.join('') : '<span>暂无暂存餐品</span>');
+  }
+}
+
+function foodListMarkup(state) {
+  const unlocked = unlockedFoods(state.level || 1);
+  return Object.keys(FOODS).map(key => {
+    const food = FOODS[key];
+    const locked = !unlocked.includes(key);
+    return `<div class="food-item ${locked ? 'is-locked' : ''}" data-food="${key}">
+      <span class="food-ico">${locked ? '🔒' : food.icon}</span>
+      <span class="food-name">${food.name}</span>
+      <span class="food-meta">${locked ? `Lv.${food.unlockLevel} 解锁` : `${food.coins} 金币 · ${food.cookTime}s`}</span>
+    </div>`;
+  }).join('');
+}
+
+function upgradeGridMarkup(state) {
+  return UPGRADE_KEYS.map(key => {
+    const def = UPGRADES[key];
+    const level = state.upgrades[key] || 0;
+    const maxed = level >= def.maxLevel;
+    const cost = maxed ? 0 : def.costs[level];
+    const afford = !maxed && state.wallet >= cost;
+    const pips = Array.from({ length: def.maxLevel }, (_, i) =>
+      `<span class="upgrade-pip ${i < level ? 'is-on' : ''}"></span>`).join('');
+    return `<div class="upgrade-card" data-upgrade="${key}">
+      <div class="upgrade-top"><span class="upgrade-icon">${def.icon}</span><span class="upgrade-name">${def.name}</span><span class="upgrade-lv">Lv.${level}/${def.maxLevel}</span></div>
+      <div class="upgrade-pips">${pips}</div>
+      <div class="upgrade-effect">当前：<b>${def.effectText(level)}</b><br>${maxed ? '已达最高等级' : `下一级：<b>${def.effectText(level + 1)}</b>`}</div>
+      <button class="upgrade-buy ${afford ? '' : 'is-disabled'}" data-action="buy-upgrade" data-upgrade="${key}">
+        ${maxed ? '✅ 已满级' : afford ? `升级 · ${cost} 💰` : `金币不足 · ${cost} 💰`}
+      </button>
+    </div>`;
+  }).join('');
+}
+
+function renderProgress(state) {
+  const xpNeed = state.level >= LEVEL.maxLevel ? 0 : xpForLevel(state.level);
+  const profileText = state.level >= LEVEL.maxLevel
+    ? `Lv.${state.level} MAX · 💰${state.wallet}`
+    : `Lv.${state.level} · 经验 ${state.xp}/${xpNeed} · 💰${state.wallet}`;
+  el.hudLevel.textContent = `Lv.${state.level}`;
+  el.hudWallet.textContent = `💰${state.wallet}`;
+  el.menuProfile.textContent = profileText;
+  el.shopWallet.textContent = String(state.wallet);
+  el.shopProfile.textContent = `${profileText} · 可制作 ${unlockedFoods(state.level).length} 种餐品`;
+
+  const menuSig = `${state.level}|${state.xp}|${state.wallet}`;
+  if (state.phase === 'MENU' && menuSig !== lastMenuSig) {
+    lastMenuSig = menuSig;
+    el.menuFoodList.innerHTML = foodListMarkup(state);
+  }
+  if (state.phase === 'SHOP') {
+    const shopSig = menuSig + '|' + UPGRADE_KEYS.map(k => state.upgrades[k]).join(',');
+    if (shopSig !== lastShopSig) {
+      lastShopSig = shopSig;
+      el.upgradeGrid.innerHTML = upgradeGridMarkup(state);
+      el.shopFoodList.innerHTML = foodListMarkup(state);
+    }
+    renderDrawer(state);
+  }
+}
+
+function renderScene(state) {
+  if (state.sceneKey !== lastScene) {
+    const svg = SCENE_SVG[state.sceneKey] || SCENE_SVG.street;
+    el.scene.innerHTML = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+    lastScene = state.sceneKey;
+  }
+  el.scene.querySelectorAll?.('.egg').forEach(node => {
+    node.classList.toggle('is-found', state.foundEggs.includes(node.dataset.egg));
+  });
+  const scene = getScene(state.sceneKey);
+  el.hudEggs.textContent = `✨${state.foundEggs.filter(id => scene.eggs.some(e => e.id === id)).length}/${scene.eggs.length}`;
+}
+
+function renderMenu(state) {
+  document.querySelectorAll('.scene-card').forEach(card => {
+    card.classList.toggle('is-active', card.dataset.scene === state.menuScene);
+  });
+  document.querySelectorAll('.btn-difficulty').forEach(btn => {
+    btn.classList.toggle('is-active', btn.dataset.difficulty === state.menuDifficulty);
+  });
+  Object.entries(el.eggProgress).forEach(([key, node]) => {
+    if (node) node.textContent = `彩蛋 ${foundEggCount(key)}/${SCENES[key].eggs.length}`;
+  });
+}
+
+function renderResult(state) {
+  const win = state.phase === 'WIN';
+  el.resultTitle.textContent = win ? '营业成功！' : '营业结束';
+  el.resultReason.textContent = win
+    ? '达成目标金币，早餐店人气爆棚！'
+    : state.satisfaction <= 0
+      ? '满意度归零，店铺提前打烊了…'
+      : '时间到，未达成目标金币';
+  el.resultStats.innerHTML = [
+    `<div>金币 <b>${state.coins} / ${state.difficulty.targetCoins}</b></div>`,
+    `<div>已出餐 <b>${state.served}</b></div>`,
+    `<div>流失顾客 <b>${state.lost}</b></div>`,
+    `<div>最高连击 <b>${state.maxCombo}</b></div>`,
+    `<div>发现彩蛋 <b>${state.foundEggs.length}</b></div>`,
+  ].join('');
+}
+
+function render(state) {
+  if (!state) return;
+  renderScene(state);
+  el.coins.textContent = String(state.coins);
+  const sat = Math.round(state.satisfaction);
+  el.satisfactionFill.style.width = `${(sat / GAME.maxSatisfaction) * 100}%`;
+  el.satisfactionText.textContent = `${sat}/${GAME.maxSatisfaction}`;
+  el.goal.textContent = `目标 ${state.coins}/${state.difficulty.targetCoins}`;
+  el.time.textContent = `${Math.ceil(state.timeLeft)}s`;
+  el.customerCount.textContent = String(state.customers.length);
+
+  renderCustomers(state);
+  renderStations(state);
+  renderTrays(state);
+  renderDrawer(state);
+  renderProgress(state);
+
+  if (state.phase === 'MENU') renderMenu(state);
+  if (state.phase !== lastPhase) {
+    Object.values(el.screens).forEach(screen => screen.classList.add('hidden'));
+    el.screens[state.phase]?.classList.remove('hidden');
+    if (state.phase === 'WIN' || state.phase === 'GAME_OVER') renderResult(state);
+    lastPhase = state.phase;
+  }
+}
+
+function getEggNode(eggId) {
+  return el.scene.querySelector?.(`[data-egg="${eggId}"]`) || null;
+}
+
+function getCustomerNode(id) {
+  return customerNodes.get(id)?.node || null;
+}
+
+function getStationNode(index) {
+  return stationEls[index] || null;
+}
+
+function getTrayNode(index) {
+  return trayEls[index] || null;
+}
+
+function getDrawerNode(index) {
+  return el.drawerSlots[index] || null;
+}
+
+function getStage() {
+  return qs('#stage');
+}
+
+BS.renderer = { foodIcon, render, getCustomerNode, getStationNode, getTrayNode, getDrawerNode, getEggNode, getStage };
+})();
+
+/* src/ui/effects.js */
+(function(){
+/**
+ * effects.js：金币飘字、点击反馈、气泡抖动与提示条等轻量动画
+ */
+const { qs } = BS.dom;
+
+const layer = qs('#effect-layer');
+const stage = qs('#stage');
+const toast = qs('#toast');
+let toastTimer = null;
+
+function floatText(text, target, variant = '') {
+  if (!target) return;
+  const rect = target.getBoundingClientRect();
+  const base = stage.getBoundingClientRect();
+  const node = document.createElement('div');
+  node.className = `float-text ${variant}`.trim();
+  node.textContent = text;
+  node.style.left = `${rect.left - base.left + rect.width / 2}px`;
+  node.style.top = `${rect.top - base.top + rect.height / 2}px`;
+  layer.appendChild(node);
+  node.addEventListener('animationend', () => node.remove(), { once: true });
+}
+
+function replayClass(node, className) {
+  if (!node) return;
+  node.classList.remove(className);
+  void node.offsetWidth;
+  node.classList.add(className);
+  node.addEventListener('animationend', () => node.classList.remove(className), { once: true });
+}
+
+function shake(node) {
+  replayClass(node, 'shake');
+}
+
+function pop(node) {
+  replayClass(node, 'pop');
+}
+
+function showToast(text) {
+  toast.textContent = text;
+  toast.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.add('hidden'), 1400);
+}
+
+BS.effects = { floatText, shake, pop, showToast };
+})();
+
+/* src/main.js */
+(function(){
+/**
+ * main.js：游戏入口、主循环、状态机切换与统一事件委托
+ */
+const { GAME, FOODS, DIFFICULTIES } = BS.config;
+const { getState, resetState } = BS.state;
+const customerSystem = BS.customerSystem;
+const cookingSystem = BS.cookingSystem;
+const scoreSystem = BS.scoreSystem;
+const sceneSystem = BS.sceneSystem;
+const drawerSystem = BS.drawerSystem;
+const progressSystem = BS.progressSystem;
+const { render, foodIcon, getCustomerNode, getStationNode, getTrayNode, getDrawerNode, getEggNode } = BS.renderer;
+const { floatText, shake, pop, showToast } = BS.effects;
+const { qs, delegate } = BS.dom;
+
+const hooks = {
+  onCookStart(station) {
+    pop(getStationNode(station.id));
+  },
+  onCooked(station, slot) {
+    floatText(`${FOODS[station.type].name}出炉`, getStationNode(station.id), 'info');
+    pop(getTrayNode(slot));
+  },
+  onNoCustomer(food) {
+    showToast(`暂时没有顾客点${FOODS[food].name}，先等等吧`);
+  },
+  onDelivered(customer, trayIndex) {
+    const state = getState();
+    const { coins, combo } = scoreSystem.applySuccess(state, customer, hooks);
+    const label = combo > 1 ? `+${coins} 🪙 ${combo}连击` : `+${coins} 🪙`;
+    floatText(label, getCustomerNode(customer.id));
+    pop(getTrayNode(trayIndex));
+  },
+  onWrongFood(customer) {
+    shake(getCustomerNode(customer.id));
+    showToast('食物不对，再看下订单哦');
+  },
+  onMissingFood(customer) {
+    shake(getCustomerNode(customer.id));
+    showToast(`先做一份${FOODS[customer.food].name}吧`);
+  },
+  onCustomerAngry(customer) {
+    const state = getState();
+    scoreSystem.applyAngry(state);
+    floatText(`满意度 -${state.penalty}`, getCustomerNode(customer.id), 'bad');
+    showToast('顾客等不及生气离开了！');
+  },
+  onHint(message) {
+    showToast(message);
+  },
+  onEggFound(egg, reward) {
+    render(getState());
+    floatText(`✨ ${egg.name} +${reward.coins}🪙`, getEggNode(egg.id));
+    pop(getEggNode(egg.id));
+    showToast(`发现彩蛋「${egg.name}」：${egg.message} +${reward.coins}金币 +${reward.satisfaction}满意度`);
+  },
+  onEggRepeat(egg) {
+    showToast(`「${egg.name}」已经发现过啦`);
+  },
+  onLocked(food, level) {
+    showToast(`🔒 ${food.name}未解锁：需达到 Lv.${food.unlockLevel}（当前 Lv.${level}）`);
+  },
+  onDrawerFull() {
+    const state = getState();
+    showToast(`抽屉已满（${state.drawer.length}/${state.drawer.length}），先取出或出餐吧`);
+  },
+  onTrayFull() {
+    showToast('托盘已满，先出餐或存入抽屉再取出');
+  },
+  onStored(food, slot, trayIndex) {
+    floatText('已存入抽屉', getTrayNode(trayIndex), 'info');
+    pop(getDrawerNode(slot));
+  },
+  onTaken(food, slot, trayIndex) {
+    floatText('已取出', getDrawerNode(slot), 'info');
+    pop(getTrayNode(trayIndex));
+  },
+  onNoCoins(name, lack) {
+    showToast(`金币不足：还差 ${lack} 金币升级${name}`);
+  },
+  onUpgraded(def, level, cost) {
+    showToast(`✨ ${def.name}升到 Lv.${level}（花费 ${cost} 金币）`);
+  },
+  onLevelUp(level, foods) {
+    const fresh = foods.filter(key => FOODS[key].unlockLevel === level).map(key => FOODS[key].name);
+    showToast(fresh.length ? `🎉 升到 Lv.${level}！解锁${fresh.join('、')}` : `🎉 升到 Lv.${level}！`);
+  },
+};
+
+function setPhase(phase) {
+  const state = getState();
+  if (phase === 'WIN' || phase === 'GAME_OVER') progressSystem.settleRun(state);
+  state.phase = phase;
+  render(state);
+}
+
+function startGame(difficultyKey, sceneKey) {
+  resetState(difficultyKey, 'PLAYING', sceneKey);
+  render(getState());
+}
+
+let suppressClick = false;
+
+function handleAction(target) {
+  if (suppressClick) {
+    suppressClick = false;
+    return;
+  }
+  const action = target.dataset.action;
+  const state = getState();
+
+  switch (action) {
+    case 'choose-scene':
+      state.menuScene = target.dataset.scene;
+      sceneSystem.setScene(state, state.menuScene);
+      render(state);
+      break;
+    case 'choose-difficulty':
+      state.menuDifficulty = target.dataset.difficulty;
+      state.difficulty = DIFFICULTIES[state.menuDifficulty] || DIFFICULTIES.normal;
+      render(state);
+      break;
+    case 'start':
+      startGame(state.menuDifficulty, state.menuScene);
+      break;
+    case 'pause':
+      if (state.phase === 'PLAYING') setPhase('PAUSED');
+      else if (state.phase === 'PAUSED') setPhase('PLAYING');
+      break;
+    case 'resume':
+      if (state.phase === 'PAUSED') setPhase('PLAYING');
+      break;
+    case 'to-menu':
+      setPhase('MENU');
+      break;
+    case 'restart':
+      startGame(state.difficulty.key, state.sceneKey);
+      break;
+    case 'egg':
+      if (state.phase === 'PLAYING') {
+        sceneSystem.triggerEgg(state, target.dataset.egg, hooks);
+      }
+      break;
+    case 'cook':
+      if (state.phase === 'PLAYING') {
+        cookingSystem.startCooking(state, Number(target.dataset.station), hooks);
+      }
+      break;
+    case 'tray':
+      if (state.phase === 'PLAYING') {
+        cookingSystem.serveFromTray(state, Number(target.dataset.tray), hooks);
+      }
+      break;
+    case 'customer':
+      if (state.phase === 'PLAYING') {
+        cookingSystem.deliver(state, Number(target.dataset.customerId), hooks);
+      }
+      break;
+    case 'store':
+      if (state.phase === 'PLAYING') {
+        drawerSystem.storeFromTray(state, Number(target.dataset.tray), hooks);
+      }
+      break;
+    case 'drawer':
+      if (state.phase === 'PLAYING') {
+        drawerSystem.takeFromDrawer(state, Number(target.dataset.slot), hooks);
+      }
+      break;
+    case 'open-shop':
+      state.shopReturn = state.phase;
+      setPhase('SHOP');
+      break;
+    case 'close-shop':
+      setPhase(state.shopReturn || 'MENU');
+      break;
+    case 'buy-upgrade':
+      progressSystem.buyUpgrade(state, target.dataset.upgrade, hooks);
+      render(state);
+      break;
+  }
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.1);
+  lastTime = now;
+
+  const state = getState();
+  if (state.phase === 'PLAYING') {
+    state.elapsed += dt;
+    state.timeLeft = Math.max(0, GAME.stageDuration - state.elapsed);
+    customerSystem.updateCustomers(state, dt, hooks);
+    cookingSystem.updateCooking(state, dt, hooks);
+    const outcome = scoreSystem.evaluateOutcome(state);
+    if (outcome) setPhase(outcome);
+  }
+
+  render(state);
+  requestAnimationFrame(loop);
+}
+
+// 托盘成品拖拽出餐（鼠标/触屏通用，所有监听仅绑定一次）
+let drag = null;
+
+delegate(qs('#app'), 'pointerdown', '.tray[data-food]', (target, event) => {
+  const state = getState();
+  if (state.phase !== 'PLAYING' || event.button !== 0) return;
+  if (event.target.closest?.('[data-action="store"]')) return;
+  const trayIndex = Number(target.dataset.tray);
+  if (!state.trays[trayIndex]) return;
+  drag = { trayIndex, food: state.trays[trayIndex].food, x: event.clientX, y: event.clientY, active: false, ghost: null, hover: null };
+});
+
+window.addEventListener('pointermove', event => {
+  if (!drag) return;
+  if (!drag.active) {
+    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 8) return;
+    drag.active = true;
+    const ghost = document.createElement('div');
+    ghost.className = 'drag-ghost';
+    ghost.innerHTML = foodIcon(drag.food);
+    document.body.appendChild(ghost);
+    drag.ghost = ghost;
+    getTrayNode(drag.trayIndex)?.classList.add('is-dragging');
+  }
+  drag.ghost.style.left = `${event.clientX}px`;
+  drag.ghost.style.top = `${event.clientY}px`;
+  const dropEl = document.elementFromPoint(event.clientX, event.clientY)?.closest('.customer, .drawer-slot');
+  if (dropEl !== drag.hover) {
+    drag.hover?.classList.remove('is-drop-hover');
+    drag.hover = dropEl || null;
+    dropEl?.classList.add('is-drop-hover');
+  }
+});
+
+function endDrag(event) {
+  if (!drag) return;
+  const current = drag;
+  drag = null;
+  current.hover?.classList.remove('is-drop-hover');
+  current.ghost?.remove();
+  getTrayNode(current.trayIndex)?.classList.remove('is-dragging');
+  if (!current.active) return;
+
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 0);
+  if (getState().phase !== 'PLAYING') return;
+  const dropEl = event && document.elementFromPoint(event.clientX, event.clientY)?.closest('.customer, .drawer-slot');
+  if (!dropEl) return;
+  if (dropEl.classList.contains('customer')) {
+    cookingSystem.deliver(getState(), Number(dropEl.dataset.customerId), hooks, current.trayIndex);
+  } else if (dropEl.classList.contains('drawer-slot')) {
+    drawerSystem.storeFromTray(getState(), current.trayIndex, hooks);
+  }
+}
+
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', () => endDrag(null));
+
+// 所有事件在启动时绑定一次，重开游戏不会重复注册
+delegate(qs('#app'), 'click', '[data-action]', handleAction);
+window.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' && event.key.toLowerCase() !== 'p') return;
+  const state = getState();
+  if (state.phase === 'PLAYING') setPhase('PAUSED');
+  else if (state.phase === 'PAUSED') setPhase('PLAYING');
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && getState().phase === 'PLAYING') setPhase('PAUSED');
+});
+
+resetState('normal', 'MENU');
+qs('#app').dataset.ready = '1';
+requestAnimationFrame(loop);
+
+})();
+
+  </script>
+</body>
+</html>

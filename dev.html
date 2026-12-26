@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<!-- 入口页面：游戏舞台、背景场景、HUD、操作台与各状态弹窗容器 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>早餐店模拟器</title>
+  <link rel="stylesheet" href="styles/main.css" />
+  <link rel="stylesheet" href="styles/game.css" />
+  <link rel="stylesheet" href="styles/ui.css" />
+</head>
+<body>
+  <div id="app">
+    <div class="stage" id="stage">
+      <!-- 中景街道与餐桌背景（纯内联 SVG，无外部图片） -->
+      <svg class="scene" id="scene" viewBox="0 0 1080 720" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#8bd7f2" /><stop offset=".6" stop-color="#c9eff8" /><stop offset="1" stop-color="#f4fbec" />
+          </linearGradient>
+          <radialGradient id="sunGlow" cx="50%" cy="50%"><stop offset="0" stop-color="#fff7cf" stop-opacity=".95"/><stop offset="1" stop-color="#fff7cf" stop-opacity="0"/></radialGradient>
+          <linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cdd2d4"/><stop offset=".5" stop-color="#dfe2e3"/><stop offset="1" stop-color="#a9b0b3"/></linearGradient>
+          <linearGradient id="tableTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0c089"/><stop offset=".5" stop-color="#dfa56a"/><stop offset="1" stop-color="#b87a41"/></linearGradient>
+          <linearGradient id="awning" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0807b"/><stop offset="1" stop-color="#d95d59"/></linearGradient>
+          <linearGradient id="pillar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2c8378"/><stop offset=".45" stop-color="#4bb5a5"/><stop offset="1" stop-color="#2b7b70"/></linearGradient>
+          <linearGradient id="busG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a5e0b8"/><stop offset="1" stop-color="#6cb98a"/></linearGradient>
+          <linearGradient id="hedgeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#92d88f"/><stop offset="1" stop-color="#4fa65d"/></linearGradient>
+        </defs>
+        <rect width="1080" height="720" fill="url(#sky)" />
+        <circle cx="780" cy="90" r="130" fill="url(#sunGlow)" />
+        <g fill="#fff" opacity=".7">
+          <ellipse cx="300" cy="72" rx="48" ry="16"/><ellipse cx="332" cy="64" rx="34" ry="18"/><ellipse cx="268" cy="66" rx="28" ry="13"/>
+          <ellipse cx="710" cy="128" rx="42" ry="12"/><ellipse cx="738" cy="122" rx="28" ry="14"/>
+        </g>
+        <!-- 远处街景建筑 -->
+        <g>
+          <rect x="0" y="70" width="248" height="205" fill="#f8e9cb" stroke="#e4cfa5" stroke-width="3"/>
+          <rect x="0" y="70" width="248" height="18" fill="#d99a79"/>
+          <g fill="#9bd8e9" stroke="#fff" stroke-width="5">
+            <rect x="22" y="108" width="54" height="58" rx="6"/><rect x="104" y="108" width="54" height="58" rx="6"/><rect x="186" y="108" width="42" height="58" rx="6"/>
+          </g>
+          <g stroke="#fff" stroke-width="2.5" opacity=".85"><path d="M49 108 V166 M131 108 V166 M207 108 V166"/></g>
+          <rect x="20" y="196" width="208" height="10" rx="3" fill="#e8c58f"/>
+          <rect x="832" y="50" width="248" height="225" fill="#f7e3bd" stroke="#e0c595" stroke-width="3"/>
+          <rect x="832" y="50" width="248" height="20" fill="#d99a79"/>
+          <g fill="#9bd8e9" stroke="#fff" stroke-width="5">
+            <rect x="856" y="96" width="50" height="62" rx="6"/><rect x="936" y="96" width="50" height="62" rx="6"/><rect x="1012" y="96" width="48" height="62" rx="6"/>
+          </g>
+          <g stroke="#fff" stroke-width="2.5" opacity=".85"><path d="M881 96 V158 M961 96 V158 M1036 96 V158"/></g>
+          <rect x="856" y="188" width="204" height="10" rx="3" fill="#e8c58f"/>
+          <rect x="390" y="118" width="300" height="120" fill="#f5ebd5" opacity=".55"/>
+        </g>
+        <!-- 红白波浪遮阳篷 -->
+        <path d="M0 48 H1080 V92 H0 Z" fill="url(#awning)" />
+        <path d="M0 92 Q45 118 90 92 Q135 118 180 92 Q225 118 270 92 Q315 118 360 92 Q405 118 450 92 Q495 118 540 92 Q585 118 630 92 Q675 118 720 92 Q765 118 810 92 Q855 118 900 92 Q945 118 990 92 Q1035 118 1080 92 Z" fill="#fff5e6" stroke="#f0d7b6" stroke-width="2"/>
+        <g stroke="#d95d59" stroke-width="3" opacity=".45"><path d="M90 92 V108 M270 92 V108 M450 92 V108 M630 92 V108 M810 92 V108 M990 92 V108"/></g>
+        <path d="M0 48 H1080" stroke="#ffb3a5" stroke-width="4" opacity=".8"/>
+        <!-- 马路、路缘与斑马线 -->
+        <path d="M0 248 L1080 248 L1080 408 L0 408 Z" fill="url(#road)" />
+        <path d="M0 248 L1080 248 L1080 262 L0 262 Z" fill="#f3d2af" stroke="#dfb68e" stroke-width="2"/>
+        <path d="M0 396 L1080 396 L1080 410 L0 410 Z" fill="#f3d2af" stroke="#dfb68e" stroke-width="2"/>
+        <g fill="#fff" opacity=".82">
+          <polygon points="112,266 142,266 130,388 90,388" /><polygon points="180,266 210,266 204,388 164,388" />
+          <polygon points="248,266 278,266 278,388 238,388" /><polygon points="802,266 832,266 842,388 802,388" />
+          <polygon points="870,266 900,266 916,388 876,388" /><polygon points="938,266 968,266 990,388 950,388" />
+        </g>
+        <g stroke="#fff8dc" stroke-width="4" stroke-dasharray="26 22" opacity=".55"><path d="M470 330 H610"/></g>
+        <!-- 路灯 -->
+        <g stroke="#5a6870" stroke-width="5" fill="none" stroke-linecap="round">
+          <path d="M124 130 V254"/><path d="M124 134 Q124 116 148 116"/><path d="M956 128 V254"/><path d="M956 132 Q956 114 932 114"/>
+        </g>
+        <circle cx="150" cy="118" r="8" fill="#fff3b8" stroke="#5a6870" stroke-width="3"/>
+        <circle cx="930" cy="116" r="8" fill="#fff3b8" stroke="#5a6870" stroke-width="3"/>
+        <!-- 公交车 -->
+        <g transform="translate(150,146)">
+          <ellipse cx="92" cy="92" rx="92" ry="10" fill="#000" opacity=".14"/>
+          <rect x="0" y="0" width="184" height="80" rx="15" fill="url(#busG)" stroke="#4e9c70" stroke-width="3"/>
+          <path d="M6 58 H178 V72 Q178 80 168 80 H16 Q6 80 6 72 Z" fill="#e9756e"/>
+          <path d="M6 58 H178" stroke="#fff6e6" stroke-width="3"/>
+          <g fill="#d9f4fa" stroke="#fff" stroke-width="3">
+            <rect x="14" y="12" width="44" height="36" rx="6"/><rect x="68" y="12" width="44" height="36" rx="6"/><rect x="122" y="12" width="50" height="36" rx="6"/>
+          </g>
+          <g fill="#fff" opacity=".45"><path d="M18 16 L28 16 L20 44 L16 44 Z M72 16 L82 16 L74 44 L70 44 Z M126 16 L136 16 L128 44 L124 44 Z"/></g>
+          <rect x="170" y="62" width="10" height="8" rx="2" fill="#fff1b0"/>
+          <circle cx="40" cy="80" r="15" fill="#3b4246" stroke="#242a2d" stroke-width="2"/><circle cx="40" cy="80" r="6" fill="#dfe4e6"/>
+          <circle cx="144" cy="80" r="15" fill="#3b4246" stroke="#242a2d" stroke-width="2"/><circle cx="144" cy="80" r="6" fill="#dfe4e6"/>
+        </g>
+        <!-- 绿篱与花点 -->
+        <g fill="url(#hedgeG)" stroke="#54a763" stroke-width="1.5">
+          <circle cx="585" cy="254" r="34"/><circle cx="625" cy="236" r="42"/><circle cx="665" cy="256" r="32"/>
+          <circle cx="55" cy="254" r="33"/><circle cx="100" cy="240" r="38"/>
+          <circle cx="1008" cy="254" r="34"/><circle cx="1050" cy="240" r="38"/>
+        </g>
+        <g fill="#ffd9e3" opacity=".9"><circle cx="608" cy="232" r="3"/><circle cx="645" cy="222" r="3.5"/><circle cx="82" cy="232" r="3"/><circle cx="1032" cy="232" r="3"/></g>
+        <!-- 人行道与地砖线 -->
+        <rect x="0" y="310" width="1080" height="110" fill="#f5dcb9"/>
+        <g stroke="#e3c295" stroke-width="2" opacity=".65"><path d="M0 344 H1080 M0 380 H1080 M180 310 V344 M420 310 V344 M660 310 V344 M900 310 V344 M90 344 V380 M330 344 V380 M570 344 V380 M810 344 V380"/></g>
+        <!-- 两张圆桌与木椅 -->
+        <g>
+          <ellipse cx="332" cy="395" rx="120" ry="16" fill="#000" opacity=".12"/>
+          <rect x="218" y="300" width="26" height="86" rx="6" fill="#a96f3e" stroke="#8a572e" stroke-width="2"/>
+          <rect x="202" y="246" width="58" height="66" rx="8" fill="#cf955c" stroke="#9d6838" stroke-width="3"/>
+          <g stroke="#ad7642" stroke-width="2.5"><path d="M212 262 H250 M212 276 H250 M212 290 H250"/></g>
+          <ellipse cx="332" cy="330" rx="146" ry="54" fill="url(#tableTop)" stroke="#9d6838" stroke-width="5"/>
+          <ellipse cx="332" cy="324" rx="132" ry="44" fill="none" stroke="#fff0cf" stroke-width="2" opacity=".55"/>
+          <rect x="322" y="330" width="20" height="72" fill="#a56d3c" stroke="#87572e" stroke-width="2"/>
+          <ellipse cx="332" cy="402" rx="46" ry="9" fill="#8f5b30"/>
+          <rect x="648" y="300" width="26" height="86" rx="6" fill="#a96f3e" stroke="#8a572e" stroke-width="2"/>
+          <rect x="632" y="246" width="58" height="66" rx="8" fill="#cf955c" stroke="#9d6838" stroke-width="3"/>
+          <g stroke="#ad7642" stroke-width="2.5"><path d="M642 262 H680 M642 276 H680 M642 290 H680"/></g>
+          <ellipse cx="762" cy="330" rx="146" ry="54" fill="url(#tableTop)" stroke="#9d6838" stroke-width="5"/>
+          <ellipse cx="762" cy="324" rx="132" ry="44" fill="none" stroke="#fff0cf" stroke-width="2" opacity=".55"/>
+          <rect x="752" y="330" width="20" height="72" fill="#a56d3c" stroke="#87572e" stroke-width="2"/>
+          <ellipse cx="762" cy="402" rx="46" ry="9" fill="#8f5b30"/>
+          <!-- 桌上的小茶杯 -->
+          <g><ellipse cx="270" cy="314" rx="10" ry="4" fill="#fff7e6" stroke="#d6bfa0" stroke-width="1.5"/><path d="M261 314 L263 325 Q270 328 277 325 L279 314 Z" fill="#fff" stroke="#d6bfa0" stroke-width="1.5"/></g>
+          <g><ellipse cx="830" cy="314" rx="10" ry="4" fill="#fff7e6" stroke="#d6bfa0" stroke-width="1.5"/><path d="M821 314 L823 325 Q830 328 837 325 L839 314 Z" fill="#fff" stroke="#d6bfa0" stroke-width="1.5"/></g>
+        </g>
+        <!-- 店面两侧立柱与橱窗装饰 -->
+        <path d="M0 0 L88 0 L152 420 L0 420 Z" fill="url(#pillar)" stroke="#246b62" stroke-width="6" />
+        <path d="M1080 0 L992 0 L928 420 L1080 420 Z" fill="url(#pillar)" stroke="#246b62" stroke-width="6" />
+        <path d="M88 0 L152 420" stroke="#9ee6d5" stroke-width="4" opacity=".5"/>
+        <path d="M992 0 L928 420" stroke="#9ee6d5" stroke-width="4" opacity=".5"/>
+        <g opacity=".9">
+          <circle cx="42" cy="248" r="9" fill="#f6a5b5"/><circle cx="42" cy="248" r="3.5" fill="#ffe27a"/>
+          <rect x="1018" y="220" width="44" height="44" rx="5" fill="#fffdf4" stroke="#e0d6bd" stroke-width="3" transform="rotate(-8 1040 242)"/>
+          <g fill="#4a4038" transform="rotate(-8 1040 242)"><rect x="1025" y="227" width="10" height="10"/><rect x="1037" y="227" width="10" height="10"/><rect x="1025" y="239" width="10" height="10"/><rect x="1037" y="239" width="6" height="6"/><rect x="1045" y="247" width="6" height="6"/></g>
+        </g>
+      </svg>
+
+      <!-- 顶部 UI 栏 -->
+      <header class="hud">
+        <div class="hud-bar">
+          <div class="hud-coin">
+            <svg class="coin-icon" viewBox="0 0 36 36" aria-hidden="true">
+              <defs><radialGradient id="coinG" cx="35%" cy="30%"><stop offset="0" stop-color="#fff5b0"/><stop offset=".55" stop-color="#ffd24a"/><stop offset="1" stop-color="#e3951c"/></radialGradient></defs>
+              <circle cx="18" cy="18" r="16" fill="url(#coinG)" stroke="#fff3c4" stroke-width="2"/>
+              <circle cx="18" cy="18" r="12" fill="none" stroke="#d48914" stroke-width="1.3"/>
+              <path d="M11 13 H25 M18 11 V26 M13 18 Q18 15 23 18 M13 22 Q18 19 23 22" stroke="#c47a0e" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+              <ellipse cx="13" cy="10" rx="4" ry="2" fill="#fff" opacity=".65" transform="rotate(-25 13 10)"/>
+            </svg>
+            <span id="hud-coins">0</span>
+          </div>
+          <div class="hud-satisfaction">
+            <div class="hud-progress"><div class="hud-progress-fill" id="hud-satisfaction-fill"></div></div>
+            <span class="hud-progress-text" id="hud-satisfaction-text">100/100</span>
+          </div>
+          <div class="hud-meta"><span id="hud-goal">目标 0/200</span><span id="hud-time">90s</span><span id="hud-eggs">✨0/3</span><span id="hud-level">Lv.1</span><span id="hud-wallet">💰0</span></div>
+          <div class="hud-customers">
+            <svg class="person-icon" viewBox="0 0 32 32" aria-hidden="true">
+              <circle cx="16" cy="10" r="7" fill="#62c6f5" stroke="#e9fbff" stroke-width="1.8"/>
+              <path d="M4 30 Q5 19 16 19 Q27 19 28 30 Z" fill="#3ba7e0" stroke="#e9fbff" stroke-width="1.8"/>
+              <circle cx="13.5" cy="9.5" r="1.2" fill="#fff"/><circle cx="18.5" cy="9.5" r="1.2" fill="#fff"/>
+              <path d="M13 12.5 Q16 15 19 12.5" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <span id="hud-customer-count">0</span>
+          </div>
+        </div>
+        <button class="pause-btn" data-action="pause" aria-label="暂停"><span class="pause-bars"></span></button>
+      </header>
+
+      <!-- 顾客区（节点由 renderer.js 动态生成） -->
+      <div class="customer-zone" id="customer-zone"></div>
+
+      <!-- 前景操作台 -->
+      <div class="counter">
+        <div class="counter-surface">
+          <div class="steamer-group">
+            <button class="station steamer" data-action="cook" data-station="0" aria-label="蒸笼 1 制作包子">
+              <span class="steam-puff"></span>
+              <span class="steamer-lid"></span>
+              <span class="steamer-body"></span>
+              <span class="station-progress"><span class="station-progress-fill"></span></span>
+              <span class="station-tag">包子</span>
+            </button>
+            <button class="station steamer" data-action="cook" data-station="1" aria-label="蒸笼 2 制作包子">
+              <span class="steam-puff"></span>
+              <span class="steamer-lid"></span>
+              <span class="steamer-body"></span>
+              <span class="station-progress"><span class="station-progress-fill"></span></span>
+              <span class="station-tag">包子</span>
+            </button>
+          </div>
+
+          <div class="board" id="tray-board"></div>
+
+          <div class="special-group">
+            <button class="station changfen-station" data-action="cook" data-station="3" aria-label="肠粉蒸炉制作肠粉">
+              <span class="steam-puff"></span>
+              <span class="cf-tray"></span>
+              <span class="cf-rolls"></span>
+              <span class="station-progress"><span class="station-progress-fill"></span></span>
+              <span class="station-tag">肠粉</span>
+              <span class="station-lock">🔒 Lv.2</span>
+            </button>
+            <button class="station noodle-station" data-action="cook" data-station="4" aria-label="汤面锅制作汤面">
+              <span class="steam-puff"></span>
+              <span class="nm-pot"></span>
+              <span class="nm-broth"></span>
+              <span class="nm-chopsticks"></span>
+              <span class="station-progress"><span class="station-progress-fill"></span></span>
+              <span class="station-tag">汤面</span>
+              <span class="station-lock">🔒 Lv.3</span>
+            </button>
+          </div>
+
+          <div class="soy-group">
+            <div class="soy-cup" aria-hidden="true"><span class="straw"></span></div>
+            <button class="station soy-machine" data-action="cook" data-station="2" aria-label="豆浆机制作豆浆">
+              <span class="steam-puff"></span>
+              <span class="soy-lid"></span>
+              <span class="soy-tank"></span>
+              <span class="soy-tap"></span>
+              <span class="station-progress"><span class="station-progress-fill"></span></span>
+              <span class="station-tag">豆浆</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="counter-front">
+          <div class="drawer-bar">
+            <span class="drawer-label">🗄️ 抽屉 <b id="drawer-used">0/4</b></span>
+            <span class="drawer-summary" id="drawer-summary">暂无暂存</span>
+            <button class="shop-mini-btn" data-action="open-shop">🛒 商店</button>
+          </div>
+          <div class="ingredient-row" id="drawer-row">
+            <button class="ingredient-bin drawer-slot" data-action="drawer" data-slot="0" aria-label="抽屉槽 1"></button>
+            <button class="ingredient-bin drawer-slot" data-action="drawer" data-slot="1" aria-label="抽屉槽 2"></button>
+            <button class="ingredient-bin drawer-slot" data-action="drawer" data-slot="2" aria-label="抽屉槽 3"></button>
+            <button class="ingredient-bin drawer-slot" data-action="drawer" data-slot="3" aria-label="抽屉槽 4"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 飘字与提示层 -->
+      <div class="effect-layer" id="effect-layer"></div>
+      <div class="toast hidden" id="toast"></div>
+
+      <!-- MENU：独立开始页（场景选择 + 难度选择 + 操作指南 + 游戏规则 + 固定开始按钮） -->
+      <div class="screen" id="screen-menu">
+        <div class="panel panel-start">
+          <div class="start-header">
+            <div class="title-emoji">🥟🥛</div>
+            <div>
+              <h1>早餐店模拟器</h1>
+              <p class="subtitle">蒸包子 · 磨豆浆 · 服务每一位早起的客人</p>
+            </div>
+            <div class="start-header-right">
+              <span class="profile-badge" id="menu-profile">Lv.1 · 经验 0/30 · 💰0</span>
+              <button class="btn btn-ghost btn-sm" data-action="open-shop">🛒 商店与升级</button>
+            </div>
+          </div>
+
+          <div class="start-body">
+            <section class="start-col">
+              <div class="start-block">
+                <h3 class="guide-heading">🗺️ 选择营业场景 <small>每场景藏有 3 个彩蛋</small></h3>
+                <div class="scene-grid">
+                  <button class="scene-card is-active" data-action="choose-scene" data-scene="street">
+                    <span class="scene-thumb thumb-street">🏙️</span>
+                    <span class="scene-info"><b>街角早餐铺</b><small>阳光、公交与老街坊</small><em class="egg-progress" id="egg-progress-street">彩蛋 0/3</em></span>
+                  </button>
+                  <button class="scene-card" data-action="choose-scene" data-scene="campus">
+                    <span class="scene-thumb thumb-campus">🎒</span>
+                    <span class="scene-info"><b>校园门口</b><small>朗朗书声与下课铃</small><em class="egg-progress" id="egg-progress-campus">彩蛋 0/3</em></span>
+                  </button>
+                  <button class="scene-card" data-action="choose-scene" data-scene="night">
+                    <span class="scene-thumb thumb-night">🏮</span>
+                    <span class="scene-info"><b>夜市灯火</b><small>灯笼、霓虹与晚风</small><em class="egg-progress" id="egg-progress-night">彩蛋 0/3</em></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="start-block">
+                <h3 class="guide-heading">⚙️ 选择难度</h3>
+                <div class="difficulty-list">
+                  <button class="btn btn-difficulty" data-action="choose-difficulty" data-difficulty="easy">
+                    <strong>简单</strong><span>出客 4s · 耐心 20s · 目标 100</span>
+                  </button>
+                  <button class="btn btn-difficulty is-active" data-action="choose-difficulty" data-difficulty="normal">
+                    <strong>普通</strong><span>出客 2.5s · 耐心 12s · 目标 200</span>
+                  </button>
+                  <button class="btn btn-difficulty" data-action="choose-difficulty" data-difficulty="hard">
+                    <strong>困难</strong><span>出客 1.5s · 耐心 8s · 目标 300</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="start-block food-block">
+                <h3 class="guide-heading">📋 可制作餐品 <small>达到等级自动解锁</small></h3>
+                <div class="food-list" id="menu-food-list"></div>
+              </div>
+            </section>
+
+            <section class="start-col">
+              <div class="start-block menu-guide">
+                <h3 class="guide-heading">📖 操作指南 · 怎么出餐</h3>
+                <div class="guide-grid">
+                  <div class="guide-step"><span class="step-num">1</span><span class="step-icon">💬</span><div><b>看订单</b><small>顾客气泡里的 🥟 包子 / 🥛 豆浆</small></div></div>
+                  <div class="guide-step"><span class="step-num">2</span><span class="step-icon">🔥</span><div><b>点设备制作</b><small>左侧 2 个蒸笼做包子，右侧豆浆机做豆浆</small></div></div>
+                  <div class="guide-step"><span class="step-num">3</span><span class="step-icon">🍽</span><div><b>等成品进托盘</b><small>进度条满后自动放到中间 2 个托盘</small></div></div>
+                  <div class="guide-step"><span class="step-num">4</span><span class="step-icon">🤝</span><div><b>三种方式出餐</b><small>点托盘餐品自动给最急的顾客 / 拖到顾客身上 / 直接点顾客</small></div></div>
+                </div>
+                <p class="key-tip">💡 点餐品或拖给顾客都能出餐；直接点顾客也会自动匹配托盘食物</p>
+              </div>
+
+              <div class="start-block rule-box">
+                <h3 class="guide-heading">🎯 游戏规则</h3>
+                <ul class="rules-list">
+                  <li>顾客耐心条降到 0 会生气离开，<b>满意度 -18</b>、连击清零</li>
+                  <li>出餐正确得金币并加满意度，<b>连续出餐触发连击加成</b>（最高 +100%）</li>
+                  <li>托盘最多放 2 份成品，满了需先出餐才能继续制作</li>
+                  <li>达到<b>目标金币</b>获胜；满意度归零或 <b>90 秒</b>结束未达标则失败</li>
+                  <li>场景里藏有<b>隐藏彩蛋</b>，营业中点开可获一次性奖励（+3 金币 / +2 满意度）</li>
+                  <li>托盘成品可点「存入」或拖到<b>抽屉（4 格）</b>暂存，点抽屉取出后继续售卖；抽屉跨局保存</li>
+                  <li>成功出餐积攒经验，<b>升级解锁肠粉 / 汤面</b>；商店可永久升级速度、餐盘与收益</li>
+                  <li>右上角橙色按钮或 <b>Esc / P</b> 可暂停</li>
+                </ul>
+              </div>
+            </section>
+          </div>
+
+          <div class="start-footer">
+            <button class="btn btn-primary btn-lg" data-action="start">✨ 开始营业</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SHOP：商店与升级 / 餐品解锁 / 抽屉存货 -->
+      <div class="screen hidden" id="screen-shop">
+        <div class="panel panel-shop">
+          <div class="shop-header">
+            <div>
+              <h2>🛒 商店与升级</h2>
+              <p class="shop-sub" id="shop-profile">Lv.1 · 经验 0/30 · 可制作 2 种餐品</p>
+            </div>
+            <div class="shop-wallet">💰 <b id="shop-wallet">0</b></div>
+          </div>
+          <div class="shop-body">
+            <div class="shop-section">
+              <h3 class="guide-heading">⚡ 店铺升级 <small>永久生效 · 每项最高 5 级</small></h3>
+              <div class="upgrade-grid" id="upgrade-grid"></div>
+            </div>
+            <div class="shop-section">
+              <h3 class="guide-heading">📋 餐品解锁 <small>达到等级自动解锁新菜品</small></h3>
+              <div class="food-list" id="shop-food-list"></div>
+            </div>
+            <div class="shop-section">
+              <h3 class="guide-heading">🗄️ 抽屉存货 <small>跨局持久保存 · 营业中可取出售卖</small></h3>
+              <div class="shop-drawer" id="shop-drawer"></div>
+            </div>
+          </div>
+          <div class="shop-footer">
+            <button class="btn btn-primary" data-action="close-shop">返回</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAUSED -->
+      <div class="screen hidden" id="screen-pause">
+        <div class="panel">
+          <h2>已暂停</h2>
+          <p class="subtitle">喝口水，歇一会儿</p>
+          <div class="btn-row">
+            <button class="btn btn-primary" data-action="resume">继续营业</button>
+            <button class="btn btn-ghost" data-action="open-shop">🛒 商店</button>
+            <button class="btn btn-ghost" data-action="to-menu">返回开始页</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- GAME_OVER / WIN -->
+      <div class="screen hidden" id="screen-result">
+        <div class="panel">
+          <h2 id="result-title">营业结束</h2>
+          <p class="subtitle" id="result-reason"></p>
+          <div class="result-stats" id="result-stats"></div>
+          <div class="btn-row">
+            <button class="btn btn-primary" data-action="restart">再来一局</button>
+            <button class="btn btn-ghost" data-action="open-shop">🛒 商店</button>
+            <button class="btn btn-ghost" data-action="to-menu">返回开始页</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- 模块加载失败提示（如直接双击 file:// 打开或缺少 src 目录） -->
+    <div class="boot-error hidden" id="boot-error">脚本未加载：请通过本地静态服务器打开（VSCode Live Server 或 python -m http.server），并确保 src/ 与 styles/ 目录完整。</div>
+  </div>
+  <script>
+    setTimeout(() => {
+      if (!document.getElementById('app').dataset.ready) {
+        document.getElementById('boot-error').classList.remove('hidden');
+      }
+    }, 2000);
+  </script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

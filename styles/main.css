@@ -1,0 +1,49 @@
+/**
+ * main.css：全局样式、设计变量、重置与舞台容器
+ */
+:root {
+  --orange: #f39a2c;
+  --orange-dark: #d97616;
+  --green: #55c26a;
+  --green-dark: #389b50;
+  --cream: #fff9ee;
+  --wood: #c8894b;
+  --wood-dark: #8f5a2d;
+  --pink: #ef8e92;
+  --ink: #4a3527;
+  --shadow: 0 .4cqw 1cqw rgba(74, 53, 39, .3);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { width: 100%; height: 100%; height: 100dvh; }
+
+body {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #23333a;
+  color: var(--ink);
+  font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app { width: 100%; height: 100%; height: 100dvh; display: grid; place-items: center; }
+
+/* 固定 3:2 舞台，按可视高度自适应，使用容器查询单位保证整体等比缩放 */
+.stage {
+  position: relative;
+  width: min(100vw, 177.78vh);
+  width: min(100vw, calc(100dvh * 1.5));
+  aspect-ratio: 3 / 2;
+  container-type: inline-size;
+  overflow: hidden;
+  background: #dff0e8;
+  box-shadow: 0 0 4cqw rgba(0, 0, 0, .45);
+}
+
+.hidden { display: none !important; }
+
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button:focus-visible { outline: .3cqw solid #fff; outline-offset: .2cqw; }
